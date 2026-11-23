@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>ChurchTranslate Pro — {CHURCH}</title>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_localSystem="true"/>
+  <choices-outline><line choice="app"/></choices-outline>
+  <choice id="app" title="ChurchTranslate Pro"><pkg-ref id="com.verbolive.churchtranslate"/></choice>
+  <pkg-ref id="com.verbolive.churchtranslate" version="{VERSION}" onConclusion="none">app.pkg</pkg-ref>
+</installer-gui-script>

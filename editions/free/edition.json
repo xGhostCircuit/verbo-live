@@ -1,0 +1,9 @@
+{
+  "edition": "free",
+  "church_name": null,
+  "defaults": {
+    "listener": { "enabled": false },
+    "remote": { "enabled": false, "mode": "named", "hostname": "" }
+  },
+  "guide": "CLOUDFLARE_SETUP.md"
+}

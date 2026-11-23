@@ -1,0 +1,17 @@
+#!/bin/zsh
+# Runs at the end of the ChurchTranslate Pro installer (as the administrator; $2 = /Applications).
+# 1. The app is ready to open (no "downloaded from the internet" flag).
+# 2. If an "AI models" folder sits next to this installer, the models are copied into the user's
+#    ChurchTranslate Pro folder, so the app works with nothing to download.
+APP="${2:-/Applications}/ChurchTranslate Pro.app"
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+PKG="${PACKAGE_PATH:-$1}"
+MODELS="$(dirname "$PKG")/AI models"
+if [[ -d "$MODELS" ]]; then
+  USER_NAME="$(stat -f%Su /dev/console)"
+  HOME_DIR="$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory | awk '{print $2}')"
+  DST="$HOME_DIR/Library/Application Support/ChurchTranslate Pro/models"
+  sudo -u "$USER_NAME" mkdir -p "$DST"
+  sudo -u "$USER_NAME" rsync -a --exclude '._*' "$MODELS/" "$DST/"
+fi
+exit 0

@@ -1,0 +1,426 @@
+Verbo Live - complete setup guide: install, FREE AI, phones, and PAID AI (optional)
+================================================================================
+(On your computer the app is called "ChurchTranslate Pro".)
+
+Verbo Live interprets a sermon live: English -> Russian or Russian -> English. It works completely free, on
+your own computer, without internet during the service. Paid AI is optional: you choose it in Settings, you
+pay the AI company directly, and the free AI stays ready as the backup (unless you switch it off, Part 6).
+
+Contents
+  PART 0  What you need
+  PART 1  Install (Mac / Windows)
+  PART 2  First start with the FREE AI
+  PART 3  Sound: where the speaker comes in, where the translation goes out
+  PART 4  Phones (listeners)
+  PART 5  Test before Sunday
+  PART 6  PAID AI (optional): keys, limits, costs
+  PART 7  Updates
+  PART 8  Problems, uninstall
+
+
+PART 0 - WHAT YOU NEED
+----------------------
+The computer depends on which AI does the work (Settings -> Paid AI & accounts):
+
+1. FREE LOCAL AI ONLY (default)
+   Minimum:     Mac Apple Silicon (M1 or newer) with 16 GB memory, 15 GB free disk.
+                Windows 10/11 64-bit, NVIDIA graphics card with 8 GB video memory, 16 GB memory, 15 GB free disk.
+   Recommended: Mac Pro / Max with 32 GB memory or more, 40 GB free disk.
+                Windows: NVIDIA card with 16 GB video memory or more, 32 GB memory, 40 GB free disk.
+   Internet:    once, to download the models; not needed during a service.
+
+2. PAID AI + FREE LOCAL AI AS BACKUP (Part 6)
+   Minimum and recommended computer: the same as 1 (the free AI must be ready to take over at any moment).
+   Internet:    steady, 5 Mbit/s up and down (minimum); wired or strong Wi-Fi, 10 Mbit/s or better (recommended).
+
+3. PAID AI ONLY - backup switched off (Part 6)
+   Minimum:     Mac Apple Silicon (M1 or newer) with 8 GB memory, 5 GB free disk.
+                Windows 10/11 64-bit, 4-core processor (about 2018 or newer), 8 GB memory, 5 GB free disk,
+                no graphics card needed.
+   Recommended: 16 GB memory (Windows: a 6-core processor and an SSD).
+   Internet:    steady, 5 Mbit/s up and down; wired or strong Wi-Fi strongly recommended - there is no backup.
+
+Not enough for 1 and 2: Macs with 8 GB memory, Intel Macs, PCs without an NVIDIA graphics card - use 3 there.
+- The speaker's sound: a microphone, or a cable from the sound desk (mixer) into the computer.
+- Where the translation is heard: speakers/headphones from this computer, and/or listeners' phones.
+
+
+PART 1 - INSTALL
+----------------
+Mac:
+  1. Double-click the .pkg installer.
+     If macOS says it cannot check it: System Settings -> Privacy & Security -> scroll down -> "Open Anyway"
+     -> Open. (The app is free and not signed with a paid Apple certificate.)
+  2. Click Continue -> Install, type the Mac's password, then Close.
+  3. Open ChurchTranslate Pro from Applications or Launchpad.
+     When macOS asks, click Allow for: Microphone, Local Network, and incoming network connections.
+
+Windows:
+  1. If you downloaded the .zip from the internet: right-click it -> Properties -> tick "Unblock" -> OK.
+  2. Right-click the .zip -> Extract All -> Extract.
+  3. In the new folder double-click Install.cmd. No administrator rights are needed.
+     If Windows says "Windows protected your PC": More info -> Run anyway.
+     (The app is free and not signed with a paid certificate.)
+  4. Start ChurchTranslate Pro from the desktop or the Start menu. It opens in its own window.
+     When Windows asks about network access, allow Private networks (needed for phones on the church Wi-Fi).
+
+
+PART 2 - FIRST START WITH THE FREE AI (the default, $0)
+------------------------------------------------------
+  1. Setup (left menu) shows what is ready and what is missing. Follow it from top to bottom.
+  2. Models: download the recommended models for this computer (Download next to each one marked
+     "Recommended here"). Needs internet once; downloads can be paused and continue later. Wait until each says Ready.
+     (If an "AI models" folder came with your installer, they are already installed.)
+  3. Settings -> Languages & direction: choose English -> Russian or Russian -> English.
+  4. Settings -> General -> Interface language: English or Russian screens.
+  5. Optional, Russian -> English only: Settings -> Languages & direction -> Import ESV (your own ESV PDF), so
+     Bible verses are spoken in the ESV. Without it the app uses the KJV.
+  6. Optional: Glossary (left menu) - your church's words and names, so they are always translated the same way.
+Nothing is sent anywhere. Cost: $0.
+
+
+PART 3 - SOUND
+--------------
+  In (the speaker):
+  1. Audio Studio (left menu) -> choose the input: the microphone, or the sound card that the mixer cable goes
+     into (for example a USB audio interface).
+  2. Speak (or let the speaker speak) and click "Find speaking channel" - the app finds the channel with speech.
+  3. Click "Save as live input".
+  Out (the translation voice):
+  4. Settings -> Voice: choose the voice, the Output device (speakers, headphones, or the transmitter for
+     headsets) and the volume.
+
+
+PART 4 - PHONES (listeners hear and read the translation on their phone)
+------------------------------------------------------------------------
+  On the church Wi-Fi (no internet needed):
+  1. Settings -> Phones (Wi-Fi): turn it on.
+  2. Print or show the Listener QR code (the QR code button at the top of every screen). Listeners scan it with
+     the phone camera - no app to install.
+  Anywhere on the internet (optional, free with your own Cloudflare account):
+  3. Settings -> Internet (Cloudflare) has a step-by-step guide (about 20 minutes once; a web address costs
+     about $10 a year). Only the listener page is published - never the operator screens.
+
+
+PART 5 - TEST BEFORE SUNDAY
+---------------------------
+  1. Live Studio -> Start session with a recording or a person speaking for 2 minutes.
+  2. Check: the translation appears, the voice is heard on the right speakers, a phone shows the text.
+  3. Stop session. Sessions (left menu) keeps the text of every service.
+
+
+PART 6 - PAID AI (optional, needs internet)
+-------------------------------------------
+Settings -> Paid AI & accounts -> Translation engine:
+
+  Precision          (recommended; the main choice at partner churches)
+                     OpenAI hears the speaker with your church-word list, then Claude (or OpenAI) translates with
+                     your glossary and exact Bible verses, and the app's own voice speaks. About $1 per hour.
+                     Needs: an OpenAI key, and a Claude key if Claude translates (the default).
+  Instant            OpenAI's live voice (GPT-Live, the voice of the ChatGPT app) interprets: fluent speech in one
+                     fixed voice, usually 2-6 seconds behind the speaker (measured on our test clips). Knows the main
+                     church words; exact Bible verses are not guaranteed and it cannot learn your glossary. About $3
+                     per hour. Needs: an OpenAI key.
+  Free local AI      free, on this computer (Parts 2-5).
+
+While Precision or Instant runs, the free AI keeps running too. If the internet, OpenAI or Claude stops, the free AI speaks
+at once; when the connection is back, the paid AI takes over again by itself. In Live Studio the
+"Translation engine" card shows who is speaking and has a "Switch to free local" button.
+
+Free local AI as backup (Settings -> Paid AI & accounts, under the engine choice):
+  On (default)  the free AI runs beside the paid AI as described above. The computer needs what the free AI
+                needs (Part 0).
+  Off           PAID AI ONLY. No local speech recognition or translation is loaded or used, so a much smaller
+                computer is enough: Mac with Apple Silicon and 8 GB memory, or a Windows 10/11 PC with a 4-core
+                processor (about 2018 or newer) and 8 GB memory - no graphics card, no big AI models (Precision
+                still uses this computer's voice). But there is NO backup: if the internet, OpenAI or Claude
+                stops, nothing is translated until it is back. Live Studio then shows a red "Not translating"
+                warning, and the session notes the missed time. Use a wired or strong Wi-Fi connection.
+
+Step 1 - an OpenAI key (for Precision and Instant)
+  1. Go to platform.openai.com and sign in (or create an account).
+  2. Settings -> Billing: add a payment method and a small credit (for example $10; the minimum is $5).
+     Turn "Auto recharge" off, or give it a maximum, so the card is never charged more than you expect.
+     (Prepaid credit expires after one year.)
+  3. Create a Project for your church (for example "My Church").
+     In the project: Settings -> Limits -> Edit spend limit -> type a monthly limit -> turn ON
+     "Enforce a hard limit" -> Save. Without that switch OpenAI only sends an email when you pass it.
+  4. API keys -> Create new secret key -> name it, choose that project -> Create -> Copy.
+     The key starts with sk- and is shown only once. Keep it private: anyone with the key can spend your credit.
+
+Step 2 - a Claude key (only for Precision with Claude translating)
+  1. Go to platform.claude.com (Claude Console) and sign in (or create an account).
+  2. Billing: add a payment method and a small credit (for example $5).
+  3. Settings -> Workspaces -> Create workspace (for example "My Church") -> open it -> Spend limits ->
+     Change limit -> type a monthly limit. (The "Default" workspace cannot have its own limit.)
+  4. Settings -> API keys -> Create key -> name it, choose that workspace -> Copy.
+     The key starts with sk-ant- and is shown only once. If you give it an expiry date, write the date down:
+     after it the app quietly uses the free AI.
+
+Step 3 - put the keys into the app
+  1. Settings -> Paid AI & accounts.
+  2. Paste the OpenAI key -> Save key -> Check key (free). Do the same for the Claude key.
+     The keys are kept only on this computer (Mac: Keychain; Windows: a private file in the app's data folder).
+     They are never shown again and never go into settings backups.
+  3. Monthly spending limit: type an amount (for example 10) -> Save limit. It starts at $0, and at $0 the paid
+     AI never runs. At the limit the app switches to the free AI by itself.
+  4. Translation engine: choose Precision or Instant. For Precision, choose who writes the translation (Claude or OpenAI).
+  5. It applies from the next Start session. Do the 2-minute test of Part 5 with it.
+
+To stop using a key: Settings -> Paid AI & accounts -> Remove (next to the key), then also delete it on the
+website (OpenAI: API keys -> trash icon; Claude Console: API keys -> delete). Never paste a key into an email,
+a chat, a support request or a public post.
+
+Cost, roughly (the app counts it; the AI company's bill is the truth):
+  Instant: $0.05 per minute while it interprets (+ $0.02 per minute while waiting) = about $3 per hour.
+  Precision: $0.017 per minute + about $0.04 per hour for the translation = about $1 per hour.
+  A 2-hour service: Instant about $6, Precision about $2.
+
+Privacy: with Precision or Instant, the speaker's audio goes to OpenAI (and the sermon text to Claude for Precision) while the service
+runs. With the free AI nothing leaves the computer.
+
+
+PART 7 - UPDATES
+----------------
+Settings shows "Verbo Live <version>" with an Update button; "Update available: vX.Y.Z" appears right below it
+when there is a new version. Settings -> About & updates shows what is new.
+  1. After the service (updates are refused while a session runs): click Update, wait, then Restart now.
+  2. Updates bring the new app only: your AI models, settings, keys, Bible and phone link stay as they are.
+  3. If the new version has a problem: About & updates -> Go back. If a new version does not start well, the
+     app goes back by itself.
+  4. Sometimes a new version needs the full installer: the app says so and links it. Install it over the old
+     one; your models, settings and keys stay.
+
+
+PART 8 - PROBLEMS, UNINSTALL
+----------------------------
+- No sound in: Audio Studio -> check the input meter moves; "Find speaking channel" again.
+- No voice out: Settings -> Voice -> Output device and volume.
+- Phones do not connect: phone and computer must be on the same Wi-Fi; on Windows allow Private networks.
+- Paid AI does not start: Settings -> Paid AI & accounts -> Check key; the monthly limit must be above $0.
+- Uninstall, Mac: drag ChurchTranslate Pro from Applications to the Trash. Settings, sessions and models stay in
+  ~/Library/Application Support/ChurchTranslate Pro (delete that folder to remove everything).
+- Uninstall, Windows: double-click Uninstall.cmd. Settings, sessions and models stay in
+  %APPDATA%\ChurchTranslate Pro (delete that folder to remove everything).
+- Questions, ideas or feedback: Settings -> About & updates -> "Questions & ideas", or open
+  https://github.com/xGhostCircuit/verbo-live/discussions
+  (a free GitHub account is needed to write). Never post your keys or your Cloudflare token.
+
+
+================================================================================
+Verbo Live - полное руководство: установка, БЕСПЛАТНЫЙ ИИ, телефоны и ПЛАТНЫЙ ИИ (по желанию)
+================================================================================
+(На компьютере программа называется "ChurchTranslate Pro".)
+
+Verbo Live переводит проповедь в реальном времени: английский -> русский или русский -> английский. Программа
+полностью бесплатна, работает на вашем компьютере, без интернета во время служения. Платный ИИ - по желанию:
+вы выбираете его в Настройках, платите компании ИИ напрямую, а бесплатный ИИ остаётся запасным (если вы его
+не выключите, Часть 6).
+
+Содержание
+  ЧАСТЬ 0  Что нужно
+  ЧАСТЬ 1  Установка (Mac / Windows)
+  ЧАСТЬ 2  Первый запуск с БЕСПЛАТНЫМ ИИ
+  ЧАСТЬ 3  Звук: откуда идёт выступающий и куда идёт перевод
+  ЧАСТЬ 4  Телефоны (слушатели)
+  ЧАСТЬ 5  Проверка перед воскресеньем
+  ЧАСТЬ 6  ПЛАТНЫЙ ИИ (по желанию): ключи, лимиты, стоимость
+  ЧАСТЬ 7  Обновления
+  ЧАСТЬ 8  Проблемы, удаление
+
+
+ЧАСТЬ 0 - ЧТО НУЖНО
+-------------------
+Компьютер зависит от того, какой ИИ работает (Настройки -> Платный ИИ и аккаунты):
+
+1. ТОЛЬКО БЕСПЛАТНЫЙ ЛОКАЛЬНЫЙ ИИ (по умолчанию)
+   Минимум:       Mac с Apple Silicon (M1 или новее) и 16 ГБ памяти, 15 ГБ свободного места.
+                  Windows 10/11 64-бит, видеокарта NVIDIA с 8 ГБ видеопамяти, 16 ГБ памяти, 15 ГБ свободного места.
+   Рекомендуется: Mac Pro / Max с 32 ГБ памяти или больше, 40 ГБ свободного места.
+                  Windows: видеокарта NVIDIA с 16 ГБ видеопамяти или больше, 32 ГБ памяти, 40 ГБ свободного места.
+   Интернет:      один раз, чтобы скачать модели; во время служения не нужен.
+
+2. ПЛАТНЫЙ ИИ + БЕСПЛАТНЫЙ ЛОКАЛЬНЫЙ ИИ КАК РЕЗЕРВ (Часть 6)
+   Минимум и рекомендуемый компьютер: как в пункте 1 (бесплатный ИИ должен быть готов сразу продолжить).
+   Интернет:      стабильный, 5 Мбит/с в обе стороны (минимум); кабель или сильный Wi-Fi, от 10 Мбит/с
+                  (рекомендуется).
+
+3. ТОЛЬКО ПЛАТНЫЙ ИИ - резерв выключен (Часть 6)
+   Минимум:       Mac с Apple Silicon (M1 или новее) и 8 ГБ памяти, 5 ГБ свободного места.
+                  Windows 10/11 64-бит, 4-ядерный процессор (примерно 2018 года или новее), 8 ГБ памяти,
+                  5 ГБ свободного места, видеокарта не нужна.
+   Рекомендуется: 16 ГБ памяти (Windows: 6-ядерный процессор и SSD).
+   Интернет:      стабильный, 5 Мбит/с в обе стороны; очень желательно кабель или сильный Wi-Fi - резерва нет.
+
+Недостаточно для 1 и 2: Mac с 8 ГБ памяти, Mac с Intel, ПК без видеокарты NVIDIA - там используйте 3.
+- Звук выступающего: микрофон или кабель от звукового пульта в компьютер.
+- Где слышен перевод: колонки/наушники этого компьютера и/или телефоны слушателей.
+
+
+ЧАСТЬ 1 - УСТАНОВКА
+-------------------
+Mac:
+  1. Дважды щёлкните установщик .pkg.
+     Если macOS пишет, что не может его проверить: Системные настройки -> Конфиденциальность и безопасность ->
+     прокрутите вниз -> "Всё равно открыть" -> Открыть. (Программа бесплатная и не подписана платным
+     сертификатом Apple.)
+  2. Нажмите Продолжить -> Установить, введите пароль Mac, затем Закрыть.
+  3. Откройте ChurchTranslate Pro из Программ или Launchpad.
+     Когда macOS спросит, нажмите Разрешить для: Микрофона, Локальной сети и входящих подключений.
+
+Windows:
+  1. Если вы скачали .zip из интернета: правый щелчок -> Свойства -> отметьте "Разблокировать" -> OK.
+  2. Правый щелчок по .zip -> Извлечь все -> Извлечь.
+  3. В новой папке дважды щёлкните Install.cmd. Права администратора не нужны.
+     Если Windows пишет "Система Windows защитила ваш компьютер": Подробнее -> Выполнить в любом случае.
+     (Программа бесплатная и не подписана платным сертификатом.)
+  4. Запустите ChurchTranslate Pro с рабочего стола или из меню Пуск. Она откроется в своём окне.
+     Когда Windows спросит о доступе к сети, разрешите Частные сети (нужно для телефонов в Wi-Fi церкви).
+
+
+ЧАСТЬ 2 - ПЕРВЫЙ ЗАПУСК С БЕСПЛАТНЫМ ИИ (по умолчанию, $0)
+---------------------------------------------------------
+  1. Мастер настройки (меню слева) показывает, что готово и чего не хватает. Идите по нему сверху вниз.
+  2. Модели: скачайте рекомендованные модели для этого компьютера (кнопка Скачать у каждой с пометкой
+     "Рекомендуется здесь"). Один раз нужен интернет; скачивание можно поставить на паузу и продолжить позже.
+     Дождитесь "Готово" у каждой. (Если вместе с установщиком была папка "AI models", они уже установлены.)
+  3. Настройки -> Языки и направление: английский -> русский или русский -> английский.
+  4. Настройки -> Общие -> Язык интерфейса: английский или русский.
+  5. По желанию, только русский -> английский: Настройки -> Языки и направление -> Import ESV (ваш PDF ESV),
+     чтобы стихи звучали по ESV. Без него используется KJV.
+  6. По желанию: Глоссарий (меню слева) - слова и имена вашей церкви, чтобы они всегда переводились одинаково.
+Ничего никуда не отправляется. Стоимость: $0.
+
+
+ЧАСТЬ 3 - ЗВУК
+--------------
+  Вход (выступающий):
+  1. Звук (меню слева) -> выберите вход: микрофон или звуковую карту, в которую идёт кабель от пульта
+     (например USB-аудиоинтерфейс).
+  2. Говорите (или пусть говорит выступающий) и нажмите "Найти канал с речью" - программа найдёт канал с голосом.
+  3. Нажмите "Сохранить как вход для эфира".
+  Выход (голос перевода):
+  4. Настройки -> Голос: выберите голос, устройство вывода (колонки, наушники или передатчик для гарнитур) и
+     громкость.
+
+
+ЧАСТЬ 4 - ТЕЛЕФОНЫ (слушатели слышат и читают перевод на телефоне)
+------------------------------------------------------------------
+  В Wi-Fi церкви (интернет не нужен):
+  1. Настройки -> Телефоны (Wi-Fi): включите.
+  2. Распечатайте или покажите QR-код для слушателей (кнопка «QR-код» вверху каждого экрана). Слушатели наводят
+     камеру телефона - ничего ставить не нужно.
+  Через интернет откуда угодно (по желанию, бесплатно с вашим аккаунтом Cloudflare):
+  3. Настройки -> Интернет (Cloudflare) - пошаговая инструкция (около 20 минут один раз; веб-адрес стоит
+     около $10 в год). Публикуется только страница слушателя - никогда не экраны оператора.
+
+
+ЧАСТЬ 5 - ПРОВЕРКА ПЕРЕД ВОСКРЕСЕНЬЕМ
+-------------------------------------
+  1. Трансляция -> Начать сеанс с записью или с человеком, который говорит 2 минуты.
+  2. Проверьте: перевод появляется, голос слышен в нужных колонках, телефон показывает текст.
+  3. Остановите сеанс. Сеансы (меню слева) хранят текст каждого служения.
+
+
+ЧАСТЬ 6 - ПЛАТНЫЙ ИИ (по желанию, нужен интернет)
+-------------------------------------------------
+Настройки -> Платный ИИ и аккаунты -> Движок перевода:
+
+  Точный                    (рекомендуется; основной выбор в церквях-партнёрах)
+                            OpenAI слушает выступающего с вашим списком церковных слов, затем Claude (или OpenAI)
+                            переводит с вашим глоссарием и точными стихами Библии, и говорит голос самой
+                            программы. Около $1 в час. Нужно: ключ OpenAI и ключ Claude, если переводит Claude
+                            (по умолчанию).
+  Мгновенный                живой голос OpenAI (GPT-Live, голос приложения ChatGPT) переводит: плавная речь одним
+                            постоянным голосом, обычно на 2-6 секунд позже выступающего (измерено на наших
+                            тестовых записях). Знает основные церковные слова; точные стихи Библии не
+                            гарантируются, и он не может выучить ваш глоссарий. Около $3 в час. Нужно: ключ OpenAI.
+  Бесплатный локальный ИИ   бесплатно, на этом компьютере (Части 2-5).
+
+Пока работает «Точный» или «Мгновенный», бесплатный ИИ тоже работает. Если пропадёт интернет, OpenAI или Claude, бесплатный ИИ
+сразу начинает говорить; когда связь вернётся, платный ИИ сам продолжит. В Трансляции карточка "Движок
+перевода" показывает, кто говорит, и имеет кнопку "Перейти на бесплатный локальный".
+
+Бесплатный локальный ИИ как резерв (Настройки -> Платный ИИ и аккаунты, под выбором движка):
+  Включено (по умолчанию)  бесплатный ИИ работает рядом с платным, как описано выше. Компьютеру нужно то же,
+                           что для бесплатного ИИ (Часть 0).
+  Выключено                ТОЛЬКО ПЛАТНЫЙ ИИ. Локальное распознавание речи и перевод не загружаются и не
+                           используются, поэтому подойдёт гораздо более слабый компьютер: Mac с Apple Silicon и
+                           8 ГБ памяти или ПК с Windows 10/11, 4-ядерным процессором (примерно 2018 года или новее)
+                           и 8 ГБ памяти - без видеокарты и без больших моделей ИИ («Точный» по-прежнему
+                           использует голос этого компьютера). Но РЕЗЕРВА НЕТ: если пропадёт интернет, OpenAI или
+                           Claude, ничего не переводится, пока связь не вернётся. Трансляция покажет красное
+                           предупреждение "Перевод не идёт", а сеанс отметит пропущенное время. Подключайтесь
+                           кабелем или к сильному Wi-Fi.
+
+Шаг 1 - ключ OpenAI (для «Точного» и «Мгновенного»)
+  1. Зайдите на platform.openai.com и войдите (или создайте аккаунт).
+  2. Settings -> Billing: добавьте способ оплаты и небольшую сумму (например $10; минимум $5).
+     Выключите "Auto recharge" (автопополнение) или задайте ему максимум, чтобы с карты никогда не списали
+     больше, чем вы ждёте. (Предоплата сгорает через год.)
+  3. Создайте Project для своей церкви (например "My Church").
+     В проекте: Settings -> Limits -> Edit spend limit -> введите месячный лимит -> ВКЛЮЧИТЕ
+     "Enforce a hard limit" -> Save. Без этого переключателя OpenAI только присылает письмо при превышении.
+  4. API keys -> Create new secret key -> назовите, выберите этот проект -> Create -> Copy.
+     Ключ начинается с sk- и показывается только один раз. Храните его в тайне: с ключом любой может тратить
+     ваши деньги.
+
+Шаг 2 - ключ Claude (только для «Точного», когда переводит Claude)
+  1. Зайдите на platform.claude.com (Claude Console) и войдите (или создайте аккаунт).
+  2. Billing: добавьте способ оплаты и небольшую сумму (например $5).
+  3. Settings -> Workspaces -> Create workspace (например "My Church") -> откройте его -> Spend limits ->
+     Change limit -> введите месячный лимит. (У пространства "Default" своего лимита быть не может.)
+  4. Settings -> API keys -> Create key -> назовите, выберите это пространство -> Copy.
+     Ключ начинается с sk-ant- и показывается только один раз. Если у ключа есть срок действия, запишите
+     дату: после неё программа молча перейдёт на бесплатный ИИ.
+
+Шаг 3 - вставьте ключи в программу
+  1. Настройки -> Платный ИИ и аккаунты.
+  2. Вставьте ключ OpenAI -> Сохранить ключ -> Проверить ключ (бесплатно). То же для ключа Claude.
+     Ключи хранятся только на этом компьютере (Mac: Связка ключей; Windows: закрытый файл в папке данных
+     программы). Они больше никогда не показываются и не попадают в резервные копии настроек.
+  3. Месячный лимит расходов: введите сумму (например 10) -> Сохранить лимит. Сначала он $0, и при $0 платный
+     ИИ никогда не запускается. При достижении лимита программа сама переходит на бесплатный ИИ.
+  4. Движок перевода: выберите «Точный» или «Мгновенный». Для «Точного» выберите, кто пишет перевод (Claude или OpenAI).
+  5. Действует со следующего "Начать сеанс". Сделайте с ним 2-минутную проверку из Части 5.
+
+Чтобы перестать пользоваться ключом: Настройки -> Платный ИИ и аккаунты -> Удалить (рядом с ключом), затем
+удалите его и на сайте (OpenAI: API keys -> значок корзины; Claude Console: API keys -> delete). Никогда не
+вставляйте ключ в письмо, чат, обращение в поддержку или открытую публикацию.
+
+Примерная стоимость (программа считает сама; правда - счёт компании ИИ):
+  «Мгновенный»: $0,05 в минуту, пока переводит (+ $0,02 в минуту в ожидании) = около $3 в час.
+  «Точный»: $0,017 в минуту + около $0,04 в час за перевод = около $1 в час.
+  Служение 2 часа: «Мгновенный» около $6, «Точный» около $2.
+
+Конфиденциальность: с «Точным» или «Мгновенным» голос выступающего идёт в OpenAI (а для «Точного» текст проповеди - в Claude) во время
+служения. С бесплатным ИИ ничего не покидает компьютер.
+
+
+ЧАСТЬ 7 - ОБНОВЛЕНИЯ
+--------------------
+В Настройках видно "Verbo Live <версия>" и кнопку Обновить; ниже появляется "Доступно обновление: vX.Y.Z",
+когда есть новая версия. Настройки -> О программе и обновления показывает, что нового.
+  1. После служения (во время сеанса обновление не выполняется): нажмите Обновить, подождите, затем
+     Перезапустить.
+  2. Обновление меняет только программу: модели ИИ, настройки, ключи, Библия и ссылка для телефонов остаются.
+  3. Если в новой версии проблема: О программе и обновления -> Вернуться. Если новая версия не запускается
+     нормально, программа сама возвращается к прежней.
+  4. Иногда новой версии нужен полный установщик: программа это скажет и даст ссылку. Установите его поверх
+     старой версии; модели, настройки и ключи сохранятся.
+
+
+ЧАСТЬ 8 - ПРОБЛЕМЫ, УДАЛЕНИЕ
+----------------------------
+- Нет входного звука: Звук -> индикатор входа должен двигаться; снова "Найти канал с речью".
+- Не слышно голоса: Настройки -> Голос -> устройство вывода и громкость.
+- Телефоны не подключаются: телефон и компьютер должны быть в одной сети Wi-Fi; в Windows разрешите Частные сети.
+- Платный ИИ не запускается: Настройки -> Платный ИИ и аккаунты -> Проверить ключ; месячный лимит должен быть
+  больше $0.
+- Удаление, Mac: перетащите ChurchTranslate Pro из Программ в Корзину. Настройки, сеансы и модели остаются в
+  ~/Library/Application Support/ChurchTranslate Pro (удалите эту папку, чтобы убрать всё).
+- Удаление, Windows: дважды щёлкните Uninstall.cmd. Настройки, сеансы и модели остаются в
+  %APPDATA%\ChurchTranslate Pro (удалите эту папку, чтобы убрать всё).
+- Вопросы, идеи, отзывы: Настройки -> О программе и обновления -> "Вопросы и идеи", или откройте
+  https://github.com/xGhostCircuit/verbo-live/discussions
+  (чтобы писать, нужен бесплатный аккаунт GitHub). Никогда не публикуйте свои ключи или токен Cloudflare.

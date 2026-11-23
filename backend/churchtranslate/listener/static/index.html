@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title data-i18n="title">Перевод служения</title>
+<link rel="stylesheet" href="/listen.css">
+</head>
+<body>
+<header class="bar">
+  <div class="title">
+    <div id="session-name">Перевод служения</div>
+    <div class="sub"><span data-i18n="lang">Русский</span> · <span id="path" title="Телефон подключён напрямую к компьютеру церкви">Wi‑Fi церкви</span></div>
+  </div>
+  <div id="conn" class="conn" role="status" aria-live="polite"><span class="dot"></span><span id="conn-text">Подключение…</span></div>
+</header>
+
+<main>
+  <section id="start" class="start">
+    <p class="hint" id="headphones" data-i18n="headphones">🎧 Пожалуйста, используйте наушники во время служения.</p>
+    <fieldset class="modes">
+      <legend data-i18n="how">Как слушать</legend>
+      <label><input type="radio" name="mode" value="both" checked> <span data-i18n="both">Голос и текст</span></label>
+      <label><input type="radio" name="mode" value="audio"> <span data-i18n="audio">Только голос</span></label>
+      <label><input type="radio" name="mode" value="text"> <span data-i18n="text">Только текст</span></label>
+    </fieldset>
+    <button id="start-btn" class="primary big" data-i18n="start">Начать слушать</button>
+    <p class="small" data-i18n="noapp">Без приложения и без регистрации. Телефон получает только перевод.</p>
+    <p class="small" id="getapp" hidden><a id="getapp-link" href="https://verbolive.com/app" data-i18n="getapp">Есть приложение Verbo Live? Откройте в приложении — звук не прервётся при блокировке экрана.</a></p>
+  </section>
+
+  <section id="direct" class="behind" hidden>
+    <span data-i18n="samewifi">Вы в сети Wi‑Fi церкви. Напрямую — быстрее и без интернета.</span>
+    <button id="direct-btn" class="primary" data-i18n="direct">Подключиться напрямую</button>
+    <button id="direct-no" data-i18n="stay">Остаться</button>
+  </section>
+
+  <section id="status" class="status" hidden></section>
+
+  <section id="behind" class="behind" hidden>
+    <span id="behind-text"></span>
+    <button id="live-btn" class="primary" data-i18n="golive">Вернуться к прямому эфиру</button>
+  </section>
+
+  <section id="update" class="behind" hidden>
+    <span data-i18n="updated">Страница обновилась.</span>
+    <button id="update-btn" class="primary" data-i18n="update">Обновить</button>
+  </section>
+
+  <section id="tap" class="behind" hidden>
+    <span data-i18n="paused">Телефон приостановил звук.</span>
+    <button id="tap-btn" class="primary" data-i18n="resume">Продолжить звук</button>
+  </section>
+
+  <ol id="lines" class="lines" aria-live="polite" aria-label="Перевод" data-i18n-aria="lines"></ol>
+  <p id="live" class="live" hidden><span class="live-label" data-i18n="liveLabel">🎙 Пастор сейчас (оригинал, не окончательно):</span> <span id="live-text"></span></p>
+</main>
+
+<footer id="controls" class="controls" hidden>
+  <button id="mute-btn" aria-pressed="false" aria-label="Выключить звук">🔊</button>
+  <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Громкость" data-i18n-aria="volume">
+  <button id="smaller" aria-label="Мельче текст" data-i18n-aria="smaller">A−</button>
+  <button id="bigger" aria-label="Крупнее текст" data-i18n-aria="bigger">A+</button>
+  <button id="en-btn" aria-pressed="false" title="Показывать английский текст">EN</button>
+  <button id="theme-btn" aria-label="Светлая или тёмная тема" data-i18n-aria="theme">◐</button>
+  <span id="buffering" class="buffering" hidden data-i18n="loading">Загрузка…</span>
+</footer>
+<audio id="player" preload="auto"></audio>
+<script src="/listen.js"></script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+{
+ "version": 1,
+ "language_pair": "en-ru",
+ "note": "Starter glossary. Church-editable in the Glossary screen (later step). 'alternatives' are context-dependent; the translator is told when to use them, never forced.",
+ "entries": [
+  {
+   "en": "grace",
+   "ru": "благодать",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "ru": "милость",
+     "when": "general kindness, not theological grace"
+    }
+   ]
+  },
+  {
+   "en": "salvation",
+   "ru": "спасение",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "repentance",
+   "ru": "покаяние",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "justification",
+   "ru": "оправдание",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "sanctification",
+   "ru": "освящение",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Holy Spirit",
+   "ru": "Святой Дух",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "ru": "Дух Святой",
+     "when": "common in Synodal word order"
+    }
+   ]
+  },
+  {
+   "en": "covenant",
+   "ru": "завет",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Ark of the Covenant",
+   "ru": "Ковчег Завета",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "resurrection",
+   "ru": "воскресение",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "gospel",
+   "ru": "Евангелие",
+   "category": "theology",
+   "notes": "the message/book",
+   "alternatives": [
+    {
+     "ru": "благая весть",
+     "when": "when explaining the meaning 'good news'"
+    }
+   ]
+  },
+  {
+   "en": "sin",
+   "ru": "грех",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "sinners",
+   "ru": "грешники",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "forgiveness of sins",
+   "ru": "прощение грехов",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Lord",
+   "ru": "Господь",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "God",
+   "ru": "Бог",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Jesus Christ",
+   "ru": "Иисус Христос",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Christ",
+   "ru": "Христос",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "believers",
+   "ru": "верующие",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Scripture",
+   "ru": "Писание",
+   "category": "church",
+   "notes": "",
+   "alternatives": [
+    {
+     "ru": "Священное Писание",
+     "when": "formal"
+    }
+   ]
+  },
+  {
+   "en": "church",
+   "ru": "церковь",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "pastor",
+   "ru": "пастор",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "sermon",
+   "ru": "проповедь",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "baptized",
+   "ru": "крестили",
+   "category": "church",
+   "notes": "for 'we baptized'",
+   "alternatives": [
+    {
+     "ru": "крестился",
+     "when": "he/she was baptized"
+    }
+   ]
+  },
+  {
+   "en": "missions",
+   "ru": "миссия",
+   "category": "church",
+   "notes": "",
+   "alternatives": [
+    {
+     "ru": "миссионерское служение",
+     "when": "church missions ministry"
+    }
+   ]
+  },
+  {
+   "en": "ministry",
+   "ru": "служение",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "everlasting life",
+   "ru": "жизнь вечная",
+   "category": "theology",
+   "notes": "John 3:16 Synodal wording",
+   "alternatives": [
+    {
+     "ru": "вечная жизнь",
+     "when": "general use"
+    }
+   ]
+  },
+  {
+   "en": "only begotten Son",
+   "ru": "Единородный Сын",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "image of God",
+   "ru": "образ Божий",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "kingdom of God",
+   "ru": "Царство Божье",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "fatherless",
+   "ru": "сироты",
+   "category": "theology",
+   "notes": "Psalm 68/Exodus 22 context",
+   "alternatives": []
+  },
+  {
+   "en": "widow",
+   "ru": "вдова",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "tabernacle",
+   "ru": "скиния",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Ten Commandments",
+   "ru": "десять заповедей",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "wrath",
+   "ru": "гнев",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "foster care",
+   "ru": "приёмная семья",
+   "category": "social",
+   "notes": "system of temporary care",
+   "alternatives": [
+    {
+     "ru": "система опеки",
+     "when": "the foster care system"
+    }
+   ]
+  },
+  {
+   "en": "adoption",
+   "ru": "усыновление",
+   "category": "social",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Moses",
+   "ru": "Моисей",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "David",
+   "ru": "Давид",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Israel",
+   "ru": "Израиль",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Mount Sinai",
+   "ru": "гора Синай",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Jerusalem",
+   "ru": "Иерусалим",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Psalm",
+   "ru": "псалом",
+   "category": "bible_book",
+   "notes": "Synodal Psalm numbers usually differ from English Bibles by 1 (Psalm 68 = Псалом 67). Numbering is resolved by the Bible engine; the translator keeps the number spoken.",
+   "alternatives": []
+  },
+  {
+   "en": "Numbers",
+   "ru": "Числа",
+   "category": "bible_book",
+   "notes": "book name (e.g. Numbers chapter 10)",
+   "alternatives": []
+  },
+  {
+   "en": "Exodus",
+   "ru": "Исход",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Genesis",
+   "ru": "Бытие",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Deuteronomy",
+   "ru": "Второзаконие",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Isaiah",
+   "ru": "Исаия",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Matthew",
+   "ru": "Евангелие от Матфея",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "John",
+   "ru": "Евангелие от Иоанна",
+   "category": "bible_book",
+   "notes": "when the book; the person is Иоанн",
+   "alternatives": [
+    {
+     "ru": "Иоанн",
+     "when": "the apostle/person"
+    }
+   ]
+  },
+  {
+   "en": "Romans",
+   "ru": "Послание к Римлянам",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "James",
+   "ru": "Послание Иакова",
+   "category": "bible_book",
+   "notes": "when the book; the person is Иаков",
+   "alternatives": [
+    {
+     "ru": "Иаков",
+     "when": "the person"
+    }
+   ]
+  },
+  {
+   "en": "Hebrews",
+   "ru": "Послание к Евреям",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "en": "Revelation",
+   "ru": "Откровение",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  }
+ ]
+}

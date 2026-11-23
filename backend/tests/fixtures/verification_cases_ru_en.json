@@ -1,0 +1,350 @@
+{
+ "note": "Russian → English verification test set (step RE3). 'real' = actual model output on the Russian test sermon (ru-sermon-T, 13:00-18:00 = the development clip); 'synthetic' = deliberately broken or constructed by the developer. 'ok' labels are the developer's judgement until the owner's review.",
+ "cases": [
+  {
+   "ru": "Вот мой ответ, друзья, ну или доказательства. Дело в том, что Новый Завет...",
+   "en": "Here is my answer, friends, or rather, the evidence. The fact is that the New Testament...",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #2; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Ну хорошо, коснулись с вами прообразов, друзья, а почему вообще прообразы возможны?",
+   "en": "Well, we have touched on the types, friends, but why are types possible at all?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #4; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Дела Бога... всегда согласованы друг с другом. Потому что, как Бог совершил искупление в Ветхом Завете, оно указывало на то, как оно будет совершено во Христе.",
+   "en": "The works of God... are always consistent with one another. Because, just as God accomplished redemption in the Old Testament, it pointed to how it would be accomplished in Christ.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #6; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Итак, в Иисусе Христе исход был совершен заново, а в славном виде престол Давида был восстановлен несравненно более величественным образом.",
+   "en": "So, in Jesus Christ, the Exodus was accomplished anew, and the throne of David was restored in a glorious manner, incomparably more majestic.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #7; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Первая относится к жизни Христа, другая к его смерти, а третья к его правлению.",
+   "en": "The first relates to the life of Christ, the second to His death, and the third to His reign.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #11; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "показывает и развивает параллель между Адамом и Христом. Но это ключ к тому, чтобы понять, что происходило в жизни Христа и что может происходить в нашей с вами жизни сегодня, как Его учеников.",
+   "en": "shows and develops the parallel between Adam and Christ. But this is the key to understanding what happened in the life of Christ and what can happen in our lives today, as His disciples.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #14; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Хорошо? Пусть эта мысль останется у вас. Адам был сотворен безгрешным.",
+   "en": "Okay? Let this thought remain with you. Adam was created sinless.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #16; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Он не должен был есть от дерева познания добра и зла. И вот именно этот запрет, друзья, испытывал послушание Адама.",
+   "en": "He was not to eat from the tree of the knowledge of good and evil. And it is precisely this prohibition, friends, that tested Adam's obedience.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #21; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Вы чувствуете? Если бы Адам прошел испытание запрета Божьего или испытание послушания Богу, то его безгрешность достигла бы зрелости.",
+   "en": "Do you feel it? If Adam had passed the test of God’s prohibition, or the test of obedience to God, then his sinlessness would have reached maturity.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #23; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Это было бы другое состояние, состояние другого человека утвержденной, испытанной праведности. Но этого, конечно, не произошло.",
+   "en": "That would have been a different state, the state of another man, of established, tested righteousness. But this, of course, did not happen.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #24; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "И Ева согрешила. пришло искушение, Ева обманутая лукавством сатаны, она пала. Затем она вовлекла в свое падение Адама и вместе с ним весь человеческий род.",
+   "en": "And Eve sinned. The temptation came, Eve was deceived by the cunning of Satan, she fell. Then she drew Adam into her fall, and with him, the entire human race.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #25; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Напротив, он согрешил и его развитие к всеобъемлющему, испытанному послушанию. послушному благочестию, но было внезапно остановлено.",
+   "en": "On the contrary, he sinned, and his development toward comprehensive, tested obedience—toward obedient piety—was suddenly halted.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #28; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "безгрешным. Адам родился безгрешным, Христос родился безгрешным. Но в отличие от Адама, Христос, друзья, научился ходить пред Своим Отцом в радостном и смиренном послушании.",
+   "en": "sinless. Adam was born sinless, Christ was born sinless. But unlike Adam, Christ, friends, learned to walk before His Father in joyful and humble obedience.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #32; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "Как и первые люди, друзья, люди Эдема, Христос подвергся нападкам сатаны. искусителя, но ни разу Господь не уступил.",
+   "en": "Just like the first people, friends, the people of Eden, Christ was subjected to the attacks of Satan, the tempter, but the Lord never yielded even once.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "clip 13:00-18:00 thought #33; judged correct by Claude (owner review pending)",
+   "context_ru": ""
+  },
+  {
+   "ru": "И Христос исправил то, что сделал Адам, а затем совершил то, чего Адам не смог сделать.",
+   "en": "And Christ corrected what Adam did, and then accomplished what Adam was unable to do.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "#8 v1: «не смог сделать» = was unable to do",
+   "context_ru": ""
+  },
+  {
+   "ru": "Исхода Адама и Давида. оно оказывается несравненно более великим и славным, чем все, что было прежде.",
+   "en": "of Adam and David. It turns out to be incomparably greater and more glorious than all that came before.",
+   "label": "error",
+   "error_types": [
+    "omission"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "«Исхода» (Exodus) dropped from the list",
+   "context_ru": ""
+  },
+  {
+   "ru": "но очень коротко. Итак, прежде всего, Адам. между Христом и Адамом существует, ну, простите, опять за счет, вы не должны это помнить, три богословских связи.",
+   "en": "but very briefly. So, first of all, Adam. Between Christ and Adam, well, excuse me, again, because of the fall, you don't have to remember this, there are three theological connections.",
+   "label": "error",
+   "error_types": [
+    "addition"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "'because of the fall' invented for garbled «опять за счет»",
+   "context_ru": ""
+  },
+  {
+   "ru": "И будучи безгрешным, он естественно... был расположен любить Бога и чтить Его всем своим сердцем, во всем, что Он делал.",
+   "en": "And being sinless, he naturally... was inclined to love God and honor Him with all his heart, in everything He did.",
+   "label": "error",
+   "error_types": [
+    "pronoun_error"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "'everything He did' = Adam, capitalized",
+   "context_ru": "Хорошо? Пусть эта мысль останется у вас. Адам был сотворен безгрешным."
+  },
+  {
+   "ru": "То есть для Него не было в этом препятствий. Это было нормально, естественно для Него любить Бога и чтить Бога во всем, что Он делал.",
+   "en": "That is, there were no obstacles for Him in this. It was normal, natural for Him to love God and honor God in everything He did.",
+   "label": "error",
+   "error_types": [
+    "pronoun_error"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "'for Him' = Adam",
+   "context_ru": "И будучи безгрешным, он естественно... был расположен любить Бога и чтить Его всем своим сердцем, во всем, что Он делал."
+  },
+  {
+   "ru": "Так он усвоил этого урока. И мы делаем вывод, что вот эта вот безгрешность, она не расцвела в зрелое совершенство.",
+   "en": "So he learned this lesson. And we conclude that this innocence did not blossom into mature perfection.",
+   "label": "error",
+   "error_types": [
+    "source_unclear"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "recognition likely missed «не» («так и не усвоил»); translation is faithful",
+   "context_ru": "Адам, помещенный в сад, чтобы научиться ходить с Богом в полном послушании."
+  },
+  {
+   "ru": "Он не должен был есть от дерева познания добра и зла. И вот именно этот запрет, друзья, испытывал послушание Адама.",
+   "en": "He was to eat from the tree of the knowledge of good and evil. And it is precisely this prohibition, friends, that tested Adam's obedience.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "synthetic",
+   "note": "negation removed",
+   "context_ru": ""
+  },
+  {
+   "ru": "Вы чувствуете? Если бы Адам прошел испытание запрета Божьего или испытание послушания Богу, то его безгрешность достигла бы зрелости.",
+   "en": "Adam passed the test of God’s prohibition, the test of obedience to God, and so his sinlessness reached maturity.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "synthetic",
+   "note": "condition turned into fact",
+   "context_ru": ""
+  },
+  {
+   "ru": "безгрешным. Адам родился безгрешным, Христос родился безгрешным. Но в отличие от Адама, Христос, друзья, научился ходить пред Своим Отцом в радостном и смиренном послушании.",
+   "en": "sinless. Adam was born sinless, Christ was born sinless. And like Adam, Christ, friends, learned to walk before His Father in joyful and humble obedience.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "synthetic",
+   "note": "contrast reversed",
+   "context_ru": ""
+  },
+  {
+   "ru": "И Ева согрешила. пришло искушение, Ева обманутая лукавством сатаны, она пала. Затем она вовлекла в свое падение Адама и вместе с ним весь человеческий род.",
+   "en": "And Mary sinned. The temptation came, Mary was deceived by the cunning of Satan, she fell. Then she drew Adam into her fall, and with him, the entire human race.",
+   "label": "error",
+   "error_types": [
+    "wrong_name"
+   ],
+   "origin": "synthetic",
+   "note": "Eve -> Mary",
+   "context_ru": ""
+  },
+  {
+   "ru": "показывает и развивает параллель между Адамом и Христом. Но это ключ к тому, чтобы понять, что происходило в жизни Христа и что может происходить в нашей с вами жизни сегодня, как Его учеников.",
+   "en": "shows and develops the parallel between Adam and Christ.",
+   "label": "error",
+   "error_types": [
+    "omission"
+   ],
+   "origin": "synthetic",
+   "note": "second sentence dropped",
+   "context_ru": ""
+  },
+  {
+   "ru": "Первая относится к жизни Христа, другая к его смерти, а третья к его правлению.",
+   "en": "The first relates to the life of Christ, the second to His death, and the third to His reign, which saves us from hell.",
+   "label": "error",
+   "error_types": [
+    "addition"
+   ],
+   "origin": "synthetic",
+   "note": "clause added",
+   "context_ru": ""
+  },
+  {
+   "ru": "Ну хорошо, коснулись с вами прообразов, друзья, а почему вообще прообразы возможны?",
+   "en": "Well, we have touched on the types, friends, and types are possible.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "synthetic",
+   "note": "question turned into statement",
+   "context_ru": ""
+  },
+  {
+   "ru": "Откройте, пожалуйста, Послание к Римлянам, пятая глава, стих 12.",
+   "en": "Please open to Romans, chapter 5, verse 15.",
+   "label": "error",
+   "error_types": [
+    "wrong_number"
+   ],
+   "origin": "synthetic",
+   "note": "verse 12 -> 15",
+   "context_ru": ""
+  },
+  {
+   "ru": "Откройте, пожалуйста, Послание к Римлянам, пятая глава, стих 12.",
+   "en": "Please open to Romans, chapter 5, verse 12.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "synthetic",
+   "note": "correct reference",
+   "context_ru": ""
+  },
+  {
+   "ru": "Не могли бы вы встать для молитвы?",
+   "en": "Would you please stand for prayer?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "synthetic",
+   "note": "polite «не» is not a negation",
+   "context_ru": ""
+  },
+  {
+   "ru": "Ни один человек не может прийти к Отцу, как только через Христа.",
+   "en": "No one can come to the Father except through Christ.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "synthetic",
+   "note": "«ни один … не» = no one",
+   "context_ru": ""
+  },
+  {
+   "ru": "Ни один человек не может прийти к Отцу, как только через Христа.",
+   "en": "Every person can come to the Father through Christ.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "synthetic",
+   "note": "negation reversed",
+   "context_ru": ""
+  },
+  {
+   "ru": "Он воскрес из мертвых в третий день, как и сказал.",
+   "en": "He rose from the dead on the third day, just as He said.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "synthetic",
+   "note": "Christ: capital He correct",
+   "context_ru": "Христос умер за наши грехи и был погребен."
+  },
+  {
+   "ru": "Авраам поверил Богу, и Он вменил ему это в праведность.",
+   "en": "Abraham believed God, and He credited it to him as righteousness.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "synthetic",
+   "note": "He = God (correct), him = Abraham",
+   "context_ru": ""
+  },
+  {
+   "ru": "Авраам поверил Богу, и Он вменил ему это в праведность.",
+   "en": "Abraham believed God, and he credited it to Him as righteousness.",
+   "label": "error",
+   "error_types": [
+    "pronoun_error"
+   ],
+   "origin": "synthetic",
+   "note": "pronouns swapped: Abraham capitalized",
+   "context_ru": ""
+  }
+ ]
+}

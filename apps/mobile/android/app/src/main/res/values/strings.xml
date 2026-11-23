@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Verbo Live</string>
+    <string name="channel">Listening</string>
+    <string name="listening">Listening to the interpretation</string>
+    <string name="listening_text">Tap to open. The sound goes on with the screen locked.</string>
+    <string name="paused">Sound paused</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="stop">Stop</string>
+    <string name="not_verbo">This code is not a Verbo Live service.</string>
+    <string name="cant_reach">Can\'t reach the church computer. Is the service on?</string>
+    <string name="direct_failed">The direct connection did not work. Staying on the internet.</string>
+    <string name="confirm_title">Open this church?</string>
+    <string name="confirm_text">Open the service at %1$s in Verbo Live? Only open it if it is your church’s address.</string>
+    <string name="confirm_open">Open</string>
+</resources>

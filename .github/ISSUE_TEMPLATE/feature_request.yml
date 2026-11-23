@@ -1,0 +1,11 @@
+name: Idea or feature request
+description: Something that would help your church
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: {label: What would help, description: Describe the situation in your church, not only the solution}
+    validations: {required: true}
+  - type: input
+    id: languages
+    attributes: {label: Languages, description: Which languages does your church need?}

@@ -1,0 +1,41 @@
+name: Bug report
+description: Something went wrong during setup or a service
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never paste an API key, a tunnel token or an operator link here.**"
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: What you saw and what you expected}
+    validations: {required: true}
+  - type: dropdown
+    id: when
+    attributes: {label: When, options: [During a live service, Replaying a recording, Setup / install, Update]}
+  - type: dropdown
+    id: os
+    attributes: {label: Computer, options: [Mac (Apple Silicon), Windows (NVIDIA), Windows (no NVIDIA)]}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: App version, description: Settings → About & updates}
+    validations: {required: true}
+  - type: dropdown
+    id: direction
+    attributes: {label: Direction, options: [English → Russian, Russian → English]}
+  - type: dropdown
+    id: engine
+    attributes: {label: Translation engine, options: [Free local AI, "Instant (OpenAI live voice)", "Precision (cloud + church words)"]}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log (optional)
+      description: "engine.log from ~/Library/Application Support/ChurchTranslate Pro/logs/ (Mac) or %APPDATA%\\ChurchTranslate Pro\\logs\\ (Windows). Keys are never written to it."
+      render: text
+  - type: checkboxes
+    id: nokeys
+    attributes:
+      label: Check
+      options:
+        - label: I did not paste any API key, tunnel token or operator link.
+          required: true

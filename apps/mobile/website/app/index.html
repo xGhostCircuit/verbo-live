@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Verbo Live app: listen to the service interpretation</title>
+<meta name="description" content="Free Verbo Live app for Android: hear the church service interpretation in your headphones, also with the screen locked.">
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1c1a; --muted: #6b675f; --line: #e4e0d8; --card: #fff; --accent: #2f5fb3; --accent-fg: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --fg: #ecebe8; --muted: #a29e96; --line: #2c2b29; --card: #1b1b1a; --accent: #6f9be8; --accent-fg: #0d1626; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.5 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 620px; margin: 0 auto; padding: 28px 16px 48px; }
+h1 { font-size: 30px; margin: 0 0 6px; } h2 { font-size: 21px; margin: 30px 0 8px; }
+p, li { color: var(--fg); } .muted { color: var(--muted); font-size: 15px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 14px 0; }
+a.button { display: block; text-align: center; background: var(--accent); color: var(--accent-fg); text-decoration: none;
+  font-weight: 650; font-size: 20px; padding: 16px; border-radius: 14px; }
+ol { padding-left: 22px; } li { margin: 6px 0; }
+.lang { display: flex; gap: 8px; justify-content: flex-end; } .lang a { color: var(--accent); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="lang"><a href="#en" id="to-en">English</a> · <a href="#ru" id="to-ru">Русский</a></div>
+
+  <section id="en">
+    <h1>Verbo Live app</h1>
+    <p>Hear the church service interpretation in your headphones. Free, no account, no ads.
+      The sound keeps going with the screen locked or the phone in your pocket.</p>
+
+    <h2>Android</h2>
+    <div class="card">
+      <a class="button" href="verbo-live.apk" download>Download the app (Android)</a>
+      <ol>
+        <li>Tap <b>Download the app</b>, then open the downloaded file.</li>
+        <li>If the phone asks, allow installing apps from your browser, then tap <b>Install</b>.
+          The app is not in Google Play, so the phone may also warn you: tap <b>Install anyway</b>.</li>
+        <li>Open <b>Verbo Live</b>, tap <b>Scan the church QR code</b> and point it at the code shown at church.</li>
+        <li>Tap <b>Start listening</b>. Next Sunday the app opens straight to your church.</li>
+      </ol>
+      <p class="muted">Already scanned the code with the camera and the page opened in the browser? Tap
+        “Open it in the app” under the Start button.</p>
+    </div>
+
+    <h2>iPhone</h2>
+    <div class="card">
+      <p>No app needed: point the iPhone camera at the church QR code and tap the link. Keep the page open on screen
+        while you listen (the iPhone may pause the sound if you lock it or switch apps).</p>
+    </div>
+
+    <p class="muted">Verbo Live only receives the interpretation. It does not record you, ask for your name or
+      collect personal data.</p>
+  </section>
+
+  <section id="ru" lang="ru">
+    <h1>Приложение Verbo Live</h1>
+    <p>Слушайте перевод служения в наушниках. Бесплатно, без регистрации и без рекламы.
+      Звук не прерывается, даже если экран заблокирован или телефон в кармане.</p>
+
+    <h2>Android</h2>
+    <div class="card">
+      <a class="button" href="verbo-live.apk" download>Скачать приложение (Android)</a>
+      <ol>
+        <li>Нажмите <b>Скачать приложение</b> и откройте скачанный файл.</li>
+        <li>Если телефон спросит, разрешите установку приложений из браузера и нажмите <b>Установить</b>.
+          Приложения нет в Google Play, поэтому телефон может предупредить: нажмите <b>Всё равно установить</b>.</li>
+        <li>Откройте <b>Verbo Live</b>, нажмите <b>Сканировать QR-код церкви</b> и наведите на код в церкви.</li>
+        <li>Нажмите <b>Начать слушать</b>. В следующее воскресенье приложение сразу откроет вашу церковь.</li>
+      </ol>
+      <p class="muted">Уже отсканировали код камерой и страница открылась в браузере? Нажмите
+        «Откройте в приложении» под кнопкой «Начать слушать».</p>
+    </div>
+
+    <h2>iPhone</h2>
+    <div class="card">
+      <p>Приложение не нужно: наведите камеру iPhone на QR-код церкви и нажмите на ссылку. Держите страницу
+        открытой на экране во время служения (iPhone может остановить звук, если заблокировать экран или
+        переключиться на другое приложение).</p>
+    </div>
+
+    <p class="muted">Verbo Live только получает перевод. Приложение ничего не записывает, не спрашивает имя и не
+      собирает личные данные.</p>
+  </section>
+</main>
+<script>
+// show one language: Russian for Russian phones, else English; the links switch
+(function () {
+  var ru = /^ru/i.test(navigator.language || "");
+  function show(lang) {
+    document.getElementById("en").hidden = lang !== "en";
+    document.getElementById("ru").hidden = lang !== "ru";
+    document.documentElement.lang = lang;
+  }
+  show(location.hash === "#en" ? "en" : location.hash === "#ru" ? "ru" : ru ? "ru" : "en");
+  window.addEventListener("hashchange", function () { show(location.hash === "#ru" ? "ru" : "en"); });
+})();
+</script>
+</body>
+</html>

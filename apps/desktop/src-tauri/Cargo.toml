@@ -1,0 +1,15 @@
+[package]
+name = "churchtranslate-desktop"
+version = "0.2.0"
+edition = "2021"
+description = "ChurchTranslate Pro desktop shell"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+dirs = "6"
+
+[profile.release]
+strip = true

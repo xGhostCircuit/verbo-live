@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Verbo Live</string>
+    <string name="channel">Прослушивание</string>
+    <string name="listening">Идёт перевод</string>
+    <string name="listening_text">Нажмите, чтобы открыть. Звук не прерывается при блокировке экрана.</string>
+    <string name="paused">Звук на паузе</string>
+    <string name="pause">Пауза</string>
+    <string name="resume">Продолжить</string>
+    <string name="stop">Стоп</string>
+    <string name="not_verbo">Этот код не от Verbo Live.</string>
+    <string name="cant_reach">Не удаётся связаться с компьютером церкви. Служение начато?</string>
+    <string name="direct_failed">Прямое подключение не сработало. Остаёмся на интернете.</string>
+    <string name="confirm_title">Открыть эту церковь?</string>
+    <string name="confirm_text">Открыть служение по адресу %1$s в Verbo Live? Открывайте, только если это адрес вашей церкви.</string>
+    <string name="confirm_open">Открыть</string>
+</resources>

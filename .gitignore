@@ -1,0 +1,70 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# Node
+node_modules/
+apps/web/dist/
+# OS / editors
+.DS_Store
+Thumbs.db
+# Secrets & local data (operator token, settings, recordings live in the OS app-data dir, never here)
+.env
+*.token
+recordings/
+models/cache/
+models/piper/
+models/torch/
+models/voice_samples/
+*.tsbuildinfo
+
+# Church sermon audio (large; kept local)
+data/sermons/
+
+# Tauri
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/node_modules/
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/
+
+# macOS metadata files created on exFAT/external drives
+._*
+# model download log
+models/*.log
+models/silero/
+
+# step 13 listening-test clips (reproducible with bench-expressive; kept on the drive)
+data/eval/expressive/*/listening/
+
+# Windows test kit (step 16): its Python, packages and app data stay on the drive, never in git
+backend/.venv-windows/
+.uv-cache-windows/
+.uv-python-windows/
+models/llama.cpp/
+data/windows-app/
+data/windows-reports/
+
+# Soak runs (step 17): keep only the reports; app data, logs and the joined audio stay local
+data/eval/soak/*/*
+!data/eval/soak/*/report.md
+!data/eval/soak/*/report.json
+scripts/tts_bench/out_en/
+
+# ESV Bible (© Crossway): the church's own copy lives in editions/<church>/<mac|windows>/ on the drive, never in git
+*ESV*.pdf
+*esv*.pdf
+
+# installers (step 18): built into editions/<church>/<mac|windows>/, too large for git
+editions/*/*/*.dmg
+editions/*/*/*.zip
+Software Verbo Live */
+editions/*/cloudflare.token
+editions/*/*/*.pkg
+models-windows/
+Main Software/

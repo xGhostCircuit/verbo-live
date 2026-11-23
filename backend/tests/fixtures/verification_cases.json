@@ -1,0 +1,741 @@
+{
+ "note": "Verification test set. 'real' = actual model output on the 2026-11-04 sermon; 'synthetic' = deliberately broken by the developer. 'ok' labels are the developer's judgement until the owner's review.",
+ "cases": [
+  {
+   "en": "This is not an emotional issue a logical issue it's a it's a theological issue",
+   "ru": "Это не эмоциональная проблема, а логическая проблема, это это это богословская проблема.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "real:Qwen3.5-9B",
+   "note": "'not X, a Y' rendered 'not X, BUT Y'"
+  },
+  {
+   "en": "Now, that doesn't mean when we think about the mission of the church, I think there's two aspects to this.",
+   "ru": "Теперь, когда мы думаем о миссии церкви, я думаю, что здесь есть два аспекта.",
+   "label": "error",
+   "error_types": [
+    "negation"
+   ],
+   "origin": "real:Mistral-Small-3.2",
+   "note": "negation dropped"
+  },
+  {
+   "en": "Of Psalm 68 and we're just going to walk through and see God's plan for this.",
+   "ru": "Из псалма 67, и мы просто пройдёмся по нему и посмотрим, какой у Бога план для этого.",
+   "label": "error",
+   "error_types": [
+    "number"
+   ],
+   "origin": "real:Mistral-Small-3.2",
+   "note": "Psalm 68 changed to 67"
+  },
+  {
+   "en": "Whether it's out at Talleyrand Park or they're in a mall or at low or at Walmart or something like that, and they cry out for help.",
+   "ru": "Будь то в парке Талейран, в торговом центре, в магазине Aldi или Walmart, или где-то еще, и они кричат о помощи.",
+   "label": "error",
+   "error_types": [
+    "invented_name"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "misheard 'low' (Lowe's) became 'Aldi'"
+  },
+  {
+   "en": "Well at that banquet there was a Christian couple who said we want to we want to love on this girl.",
+   "ru": "Ну, на этом банкете была христианская пара, которая сказала: «Мы хотим, мы хотим по-христиански по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-настоящему по-",
+   "label": "error",
+   "error_types": [
+    "repetition"
+   ],
+   "origin": "real:Qwen3.5-9B",
+   "note": "generation loop"
+  },
+  {
+   "en": "Why is the church so uniquely positioned for this?",
+   "ru": "Церковь уникально подходит для этого.",
+   "label": "error",
+   "error_types": [
+    "question_lost"
+   ],
+   "origin": "synthetic",
+   "note": "question turned into a statement"
+  },
+  {
+   "en": "If you confess with your mouth, you will be saved.",
+   "ru": "Вы исповедуете устами своими и будете спасены.",
+   "label": "error",
+   "error_types": [
+    "condition"
+   ],
+   "origin": "synthetic",
+   "note": "'if' dropped: condition became a statement"
+  },
+  {
+   "en": "A child is removed from a home and placed into foster care about every two minutes.",
+   "ru": "Примерно каждые две минуты ребёнка изымают из семьи.",
+   "label": "error",
+   "error_types": [
+    "omission"
+   ],
+   "origin": "synthetic",
+   "note": "'placed into foster care' omitted"
+  },
+  {
+   "en": "God cares for the fatherless.",
+   "ru": "Бог заботится о сиротах, и поэтому каждый из нас обязан усыновить ребёнка.",
+   "label": "error",
+   "error_types": [
+    "addition"
+   ],
+   "origin": "synthetic",
+   "note": "added claim not in source"
+  },
+  {
+   "en": "He did not say that the law was bad.",
+   "ru": "Он сказал, что закон плох.",
+   "label": "error",
+   "error_types": [
+    "negation",
+    "meaning_changed"
+   ],
+   "origin": "synthetic",
+   "note": "negation dropped, meaning reversed"
+  },
+  {
+   "en": "The church in the United States would say this is something God has given us.",
+   "ru": "Церковь в Соединённых Штатах говорит, что Бог ничего нам не дал.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed",
+    "addition"
+   ],
+   "origin": "synthetic",
+   "note": "meaning inverted with an added negation"
+  },
+  {
+   "en": "A couple years ago, Keystone Family Alliance was doing their annual fundraiser and awareness banquet up in Erie County.",
+   "ru": "Несколько лет назад «Союз семей Кистон» проводил свой ежегодный благотворительный банкет и мероприятие по повышению осведомлённости в округе Эри.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And at that banquet in Erie County, there was a an older girl who was soon to be aging out of the system.",
+   "ru": "И на том банкете в округе Эри была одна девушка постарше, которая скоро должна была покинуть систему.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And she was sharing her story.",
+   "ru": "И она рассказывала свою историю.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "in it.",
+   "ru": "в ней.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "She she shared in it.",
+   "ru": "Она поделилась ею.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "She shared that she was identifying at that time as a transgender boy and that from infancy she had been in 18 different foster homes.",
+   "ru": "Она рассказала, что в то время она идентифицировала себя как трансгендерный мальчик и что с младенческого возраста она находилась в 18 различных приемных семьях.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Kind of a gasp went across the crowd there to recognize 18 different times of being uprooted from one place and placed in another sleeping in one room or one bed and the next day in a different one.",
+   "ru": "По толпе пробежал вздох, когда все осознали, что ей пришлось 18 раз переживать вынужденное переселение из одного места в другое: сегодня ты спишь в одной комнате или на одной кровати, а завтра оказываешься в другой.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "18 different foster homes and it was understandable then why she was having identity crises.",
+   "ru": "18 различных приемных семей, и поэтому понятно, почему у нее были кризисы идентичности.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Well at that banquet there was a Christian couple who said we want to we want to love on this girl.",
+   "ru": "И вот на том банкете была христианская пара, которая сказала: «Мы хотим, мы хотим любить эту девушку».",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "They began to to to care for her began to foster her and brought her in their home and after a while she said would you guys adopt me?",
+   "ru": "Они начали, начали, начали заботиться о ней, взяли ее на воспитание и привели в свой дом, и через некоторое время она спросила: «Не могли бы вы меня усыновить?»",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "They adopted her and this last.",
+   "ru": "Они усыновили ее, и это последнее.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "fundraising banquet there in Erie County She got back up and read a letter to her parents thanking them and and telling the congregation that because of her parents, she's become a Christian.",
+   "ru": "На благотворительном банкете в округе Эри она снова встала и прочитала письмо своим родителям, поблагодарив их и сообщив общине, что благодаря своим родителям она стала христианином.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "was recently baptized in her church.",
+   "ru": "Недавно ее крестили в ее церкви.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "She now identifies by her biological gender as a girl and she had her name legally changed to grace.",
+   "ru": "Теперь она идентифицирует себя по своему биологическому полу как девушка, и ей было официально изменено имя на Грейс.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "I could I could approach this from a logical standpoint and and look at statistics and we'll look at some of those things as well but my endeavor is I want you to see that this is the heartbeat of God.",
+   "ru": "Я мог бы подойти к этому с логической точки зрения и посмотреть на статистику, и мы также рассмотрим некоторые из этих вещей, но моя цель — я хочу, чтобы вы увидели, что это сердцебиение Бога.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "This is not an emotional issue a logical issue it's a it's a theological issue",
+   "ru": "Это не эмоциональный вопрос, не логический вопрос, это теологический вопрос.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "this is something that is the heartbeat of God we're gonna walk our way through that and I want to in this time",
+   "ru": "это то, что является сердцебиением Бога, мы пройдемся по этому, и я хочу в это время",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "I have a couple different goals one is to encourage those who maybe are fostered or adopted and to know or a widow that God sees you his ear is acutely tuned to your voice and he's protected and leading out for your cause secondly I want to challenge us just to to recognize that this is the heartbeat of God he's a good God that he he cares for them and so then to thirdly challenge us to say",
+   "ru": "У меня есть несколько различных целей. Одна из них — ободрить тех, кто, возможно, находится на воспитании в приемных семьях или был усыновлен, и вдов, чтобы они знали: Бог видит вас, Его ухо чутко настроено на ваш голос, и Он защищает и ведет дело ваше. Во-вторых, я хочу бросить нам вызов просто признать, что это сердцебиение Бога, что Он — добрый Бог, что Он заботится о них, и, в-третьих, бросить нам вызов сказать",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "well then how can I in some way get involved in this how can I engage in this in this ministry of caring for them",
+   "ru": "Итак, как же мне тем или иным образом вовлечься в это? Как мне участвовать в этом служении заботы о них?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "let me just throw a couple just so you can kind of get a scope on what is the needs what is it worldwide and locally and so just to kind of gauge that here's some statistics there are 140 million orphans worldwide I know that sounds like a large number when you talk about the billions of people in our world it's actually a smaller percentage than you would we would expect there is roughly in the United States",
+   "ru": "позвольте мне просто привести несколько примеров, чтобы вы могли примерно оценить масштаб потребностей — как в мировом, так и в местном масштабе, и таким образом оценить ситуацию. Вот некоторая статистика: по всему миру насчитывается 140 миллионов сирот. Я знаю, что это звучит как большое число, когда вы говорите о миллиардах людей в нашем мире, это на самом деле меньший процент, чем вы бы или мы ожидали. Примерно в Соединенных Штатах",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "about 340 ,000 children in foster care at any time a child is removed from a home and placed into foster care about every two minutes in the United States.",
+   "ru": "около 340 000 детей находятся в приёмных семьях в любой момент времени. Ребёнок изымается из дома и помещается в приёмную семью примерно каждые две минуты в Соединённых Штатах.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "in in there's about 70 to 100 ,000 waiting for adoption the average age is eight in the United States and.",
+   "ru": "В них около 70–100 тысяч детей, ожидающих усыновления. Средний возраст — восемь лет в Соединённых Штатах.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "in Center County or in Pennsylvania.",
+   "ru": "в округе Центр или в штате Пенсильвания.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "There's roughly between 12 and 15 ,000 children in foster care at any given time.",
+   "ru": "Примерно от 12 до 15 тысяч детей находятся в приёмных семьях в любой данный момент времени.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "and in Center County there's 61 right now in foster care.",
+   "ru": "а в округе Центр сейчас 61 ребёнок находится в приёмной семье.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Of Psalm 68 and we're just going to walk through and see God's plan for this.",
+   "ru": "О псалме 68, и мы просто пройдёмся по нему, чтобы увидеть Божий план для этого.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Begins and says let God arise let his enemies be scattered let those also who hate him flee before him.",
+   "ru": "Начинается и говорит: «Да восстанет Бог, и расточатся враги Его, и да бегут от лица Его ненавидящие Его».",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "as smoke is driven away so drive them away as wax melts before the fire so let the wicked perish at the presence of God let the righteous be glad let them rejoice before God yes let them rejoice praise exceedingly sing to God sing praises to his name extol him who rides in the clouds by his name Yah and rejoice before him a father of the fatherless a defender of widows this is God in his holy habitation",
+   "ru": "как дым прогоняют, так прогони их; как воск тает перед огнем, так пусть погибнут нечестивые пред лицем Бога; да торжествуют праведные, да веселятся пред Богом, да радуются. Хвалите Бога, воспевайте имя Его, возвеличивающего Единою, Имя Его — Господь; радуйтесь пред Ним. Отец сирот и Судия вдов — Он Сам в святом обиталище Своем.",
+   "label": "error",
+   "error_types": [
+    "omission"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B (found by reviewer model, confirmed by developer)",
+   "note": "omission: 'who rides in the clouds' missing"
+  },
+  {
+   "en": "God sets the solitary in families he brings out those who are bound into prosperity but the rebellious dwell",
+   "ru": "Бог селят одиноких в семьи; Он выводит узников в процветание, а мятежники обитают в сухой земле.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B (found by reviewer model, confirmed by developer)",
+   "note": "grammar: «Бог селят» (plural verb for singular God)"
+  },
+  {
+   "en": "in a dry land let's pray for a moment together father I pray that you direct our time in your word that your spirit would move in this place and God has help us to see your goodness that you're a God who is good and cares for those in need as you've cared for every one of us and our need of hopelessness and helplessness and lostness and sin.",
+   "ru": "в сухой земле. Давайте помолвимся вместе. Господи, я молю Тебя, направь наше время в Твоем Слове, чтобы Дух Твой действовал в этом месте, и Бог помог нам узреть Твою доброту, что Ты — Бог, который добр и заботится о нуждающихся, как Ты заботился о каждом из нас, о нашей нужде, безнадёжности, беспомощности, заблуждении и грехе.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And you gave Jesus Christ who shed his blood and has body broken so that we could find forgiveness of sins.",
+   "ru": "И Ты отдал Иисуса Христа, Кровь Которого пролита, и Тело Которое сокрушено, дабы мы могли обрести прощение грехов.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Help us as believers then to see how we can engage and show the love of Christ to the community around us.",
+   "ru": "Помоги нам, верующим, увидеть, как мы можем проявлять и демонстрировать любовь Христа общине вокруг нас.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "It's in Christ's name we pray.",
+   "ru": "Во имя Христа мы молимся.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Amen.",
+   "ru": "Аминь.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And we began to say to ourselves, well, okay, OK, if God cares that way, how can we?",
+   "ru": "И мы начали говорить сами себе: ну ладно, хорошо, если Бог заботится таким образом, то как же мы можем?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "How do we jump into this?",
+   "ru": "Как мы можем в это вступить?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And so as we began to look through Scripture, here's some of the things that we see that is clearly identifying God's care for the fatherless.",
+   "ru": "И поэтому, когда мы начали изучать Писание, мы увидели некоторые вещи, которые ясно указывают на заботу Бога о сиротах.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And he's concerned.",
+   "ru": "И Он обеспокоен.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "The very first mention of the fatherless occurs in Exodus, actually 22 and Exodus 20.",
+   "ru": "Самое первое упоминание о сиротах встречается в Исходе, на самом деле в Исходе 22 и Исходе 20.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "God gives the law to the Ten Commandments to God's people, Israel, at Mount Sinai.",
+   "ru": "Бог даёт закон, Десять заповедей, народу Своему, Израилю, на горе Синай.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "The following chapters are some ongoing instructions for his people.",
+   "ru": "В последующих главах содержатся некоторые постоянные наставления для Его народа.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And in Exodus 22, it says this.",
+   "ru": "И в Исходе 22 говорится следующее.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Now listen to the.",
+   "ru": "Теперь послушайте.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "the the the thunder and the power behind this.",
+   "ru": "гром и сила, стоящая за этим.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "You shall not afflict any widow or fatherless child.",
+   "ru": "Не притесняйте ни вдовы, ни сироты.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Then here's the here's the the the warning here.",
+   "ru": "Теперь вот здесь вот здесь вот здесь вот здесь предупреждение.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "If you afflict them in any way and they cry out at all to me, I will surely hear their cry and my wrath will become hot and I will kill you with a sword.",
+   "ru": "Если вы будете притеснять их каким-либо образом, и они воззовут ко Мне, то Я непременно услышу вопль их, и возгорится гнев Мой, и я убью вас мечом.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "you say, well, well, so why is the church so uniquely positioned for this?",
+   "ru": "вы говорите: ну, ну, так почему церковь находится в столь уникальном положении для этого?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Well, first of all, consider that we are the adopted.",
+   "ru": "Ну, прежде всего, обратите внимание на то, что мы — усыновлённые.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "We're the ones who've experienced the reality of coming from a place of helplessness and hopelessness.",
+   "ru": "Мы — те, кто испытал на себе реальность перехода из состояния беспомощности и безнадёжности.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "lost in our sin.",
+   "ru": "потерянные в своём грехе.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "recognizing that we're all sinners and there is nothing that we can do of our own to fix that.",
+   "ru": "осознавая, что мы все — грешники и что нет ничего, что мы могли бы сделать сами, чтобы исправить это.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "No good work, no merit of our own and that we are destined for an eternity without Christ.",
+   "ru": "Нет добрых дел, нет заслуг от нас самих, и то, что мы обречены на вечность без Христа.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "but yet God so loved the world that he gave his only begotten son that whoever believes in him would not perish but have everlasting life.",
+   "ru": "но Бог так возлюбил мир, что отдал Своего Единородного Сына, дабы всякий верующий в Него не погиб, но имел жизнь вечную.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And when we're when that occurs we're adopted into the family of God.",
+   "ru": "И когда это происходит, мы принимаемся в семью Божью.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "In fact, Paul says it this way in Romans 8.",
+   "ru": "На самом деле, Павел говорит об этом так в Послании к Римлянам 8.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "If that happened amongst our state, that every child would be cared for.",
+   "ru": "Если бы такое произошло в нашем государстве, чтобы каждый ребенок был под опекой.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "I'm so thankful for the heartbeat of First Baptist.",
+   "ru": "Я так благодарен за сердцебиение Первой баптистской церкви.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "There are many in here who have fostered and adopted.",
+   "ru": "Многие из присутствующих здесь были приемными родителями и усыновителями.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "There are many in here who have wrapped around foster families to help them in that journey and better support them in that journey.",
+   "ru": "Многие из присутствующих здесь обнимают приемные семьи, помогая им в этом пути и оказывая им лучшую поддержку в этом пути.",
+   "label": "error",
+   "error_types": [
+    "meaning_changed"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B (found by reviewer model, confirmed by developer)",
+   "note": "idiom taken literally: 'wrapped around' (support) → «обнимают» (hug)"
+  },
+  {
+   "en": "But if the church statewide, the church in the United States would say, this is something that God has given to us to move on, there would be no need.",
+   "ru": "Но если бы церковь по всему штату, церковь в Соединенных Штатах сказала: это то, что Бог дал нам, чтобы двигаться дальше, не было бы необходимости.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "The need could be met immediately.",
+   "ru": "Потребность могла бы быть удовлетворена немедленно.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Now, that doesn't mean when we think about the mission of the church, I think there's two aspects to this.",
+   "ru": "Теперь это не значит, что когда мы думаем о миссии церкви, я думаю, что здесь есть два аспекта.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "On the front side, the church needs to be out evangelizing and teaching people how to walk in obedience to Christ.",
+   "ru": "С одной стороны, церкви необходимо выходить и проповедовать Евангелие, обучая людей тому, как ходить в послушании Христу.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "To help stop this system happening where kids are brought into vulnerable situations.",
+   "ru": "Чтобы помочь остановить эту систему, при которой дети оказываются в уязвимых ситуациях.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "Bystander effect is something that's been studied out by researchers.",
+   "ru": "Эффект свидетеля — это явление, которое было тщательно изучено исследователями.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "And it's this.",
+   "ru": "И вот оно.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "If someone goes into a crowded area.",
+   "ru": "Если кто-то попадает в людное место.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "It's amazing how many people will stand frozen.",
+   "ru": "Поразительно, сколько людей застывают на месте.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "and won't do anything because the mindset is with all of these people, someone will surely step in.",
+   "ru": "и не делают ничего, потому что в сознании у всех этих людей: кто-то обязательно вмешается.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "But if someone is in the woods and they hear someone crying out for help in the woods.",
+   "ru": "Но если кто-то находится в лесу и слышит, как кто-то кричит о помощи в лесу.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "they will rush to find that individual because they figure nobody else is here.",
+   "ru": "они бросятся на поиски этого человека, потому что думают, что здесь больше никого нет.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "It's on me to help find them and help care for them.",
+   "ru": "Это моя обязанность — помочь найти их и позаботиться о них.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B",
+   "note": "believed correct (developer read); pending owner review"
+  },
+  {
+   "en": "This isn't talking about things that are, well, that's a sin, you need to confess that and remove that.",
+   "ru": "Речь идёт не о том, что, ну, это грех, вы должны исповедать это и устранить это.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B (live Scarlett 2i2 test 2026-11-17)",
+   "note": "correct (developer read); reviewer flagged it live 2026-11-17 — false alarm"
+  },
+  {
+   "en": "in our lives that takes up a lot of energy and time That seems like today, like when I was growing up, it seems like sports in those days recognized Sundays as a sacred day.",
+   "ru": "в нашей жизни, что отнимает много энергии и времени. Кажется, что сегодня, когда я рос, в те дни спорт признавал воскресенье священным днем.",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B (live Scarlett 2i2 test 2026-11-17)",
+   "note": "correct (developer read); reviewer flagged it live 2026-11-17 — false alarm"
+  },
+  {
+   "en": "This desire that I like to do is, this taking so much time that I'm choosing it over serving the Lord in my life?",
+   "ru": "Это желание, которое мне нравится делать, отнимает так много времени, что я выбираю его вместо служения Господу в моей жизни?",
+   "label": "ok",
+   "error_types": [],
+   "origin": "real:Qwen3.6-35B-A3B (live Scarlett 2i2 test 2026-11-17)",
+   "note": "correct (developer read); reviewer flagged it live 2026-11-17 — false alarm"
+  },
+  {
+   "en": "Because he's going to say, just following this and the sin which so easily ensnares us.",
+   "ru": "Потому что Он скажет: «отложим все помыслы и грех, который так легко обременяет нас».",
+   "label": "error",
+   "error_types": [
+    "addition"
+   ],
+   "origin": "real:Qwen3.6-35B-A3B (live Scarlett 2i2 test 2026-11-17)",
+   "note": "model replaced misrecognized words with its own guess («отложим все помыслы») — an addition"
+  }
+ ]
+}

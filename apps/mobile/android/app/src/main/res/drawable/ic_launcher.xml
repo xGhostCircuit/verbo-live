@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Verbo Live: blue tile, white speech mark with sound waves -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#2F5FB3" android:pathData="M24,8h60a16,16 0,0 1,16 16v60a16,16 0,0 1,-16 16h-60a16,16 0,0 1,-16 -16v-60a16,16 0,0 1,16 -16z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,34h28a8,8 0,0 1,8 8v16a8,8 0,0 1,-8 8h-14l-10,9v-9h-4a8,8 0,0 1,-8 -8v-16a8,8 0,0 1,8 -8z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M74,40a14,14 0,0 1,0 20M82,34a24,24 0,0 1,0 32" />
+</vector>

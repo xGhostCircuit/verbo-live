@@ -1,0 +1,27 @@
+ChurchTranslate Pro (Mac, Apple Silicon: M1 or newer)
+=====================================================
+
+INSTALL
+1. Double-click the ChurchTranslate-Pro ... .pkg installer.
+   If macOS says it cannot check it: System Settings -> Privacy & Security -> "Open Anyway" (once).
+   (The app is free and not sold through Apple, so it is not signed with a paid Apple certificate.)
+2. Click Continue -> Install, type the Mac's password, then Close.
+   If an "AI models" folder is next to the installer, the models are installed at the same time.
+3. Open ChurchTranslate Pro from Applications or Launchpad.
+   When macOS asks, click Allow for: Microphone, Local Network, and incoming network connections.
+
+FIRST START
+- Everything runs on this Mac. No internet is needed during a service.
+- If the Models page does not show every model as Ready, download them there once (needs internet).
+- The screens are in English. Settings -> General -> Interface language changes them (English / Russian).
+- Settings -> Languages & direction: English -> Russian or Russian -> English.
+
+- Optional paid AI (OpenAI / Claude): see "How to set up free and paid AI.txt" next to this file.
+INTERNET LISTENING (phones away from the church Wi-Fi)
+- If your church's administrator gave you this installer, your church's internet address may already be set
+  up: open Settings -> Internet (Cloudflare) to check.
+- Otherwise Settings -> Internet (Cloudflare) has the step-by-step guide to connect your own free address.
+
+UNINSTALL
+Drag ChurchTranslate Pro from Applications to the Trash. Your settings, sessions and models stay in
+~/Library/Application Support/ChurchTranslate Pro (delete that folder to remove everything).

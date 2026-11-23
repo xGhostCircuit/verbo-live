@@ -1,0 +1,49 @@
+name: CI
+permissions:
+  contents: read
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+      - run: uv sync --python 3.12
+      - run: uv run ruff check churchtranslate tests
+      - run: uv run ruff format --check churchtranslate tests
+      - run: uv run pyright
+      # Real-model tests need downloaded weights and a GPU; CI runs the rest.
+      - run: uv run pytest -m "not model and not hardware" -q
+      - name: Dependency audit
+        shell: bash
+        run: |
+          uv export --no-dev --no-hashes --no-emit-project --format requirements-txt -q > req.txt
+          uvx --python 3.12 pip-audit -r req.txt  # en-core-web-sm is not on PyPI: reported, not audited
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx eslint src
+      - run: npx vitest run
+      - run: npx vite build
+      - run: npm audit --omit=dev

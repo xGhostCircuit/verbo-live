@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Verbo Live</title>
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1c1a; --muted: #6b675f; --line: #e4e0d8; --card: #fff; --accent: #2f5fb3;
+  --accent-fg: #fff; --bad: #c0392b; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --fg: #ecebe8; --muted: #a29e96; --line: #2c2b29;
+  --card: #1b1b1a; --accent: #6f9be8; --accent-fg: #0d1626; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font: 17px/1.45 -apple-system, system-ui, Roboto, sans-serif; padding: calc(24px + env(safe-area-inset-top)) 20px 32px; }
+main { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { margin: 8px 0 0; font-size: 28px; }
+p { margin: 0; color: var(--muted); }
+button, input { font: inherit; color: inherit; }
+button { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 48px; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button.big { width: 100%; font-size: 20px; padding: 18px; border-radius: 14px; }
+.row { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 48px; }
+.msg { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+.msg.error { border-color: var(--bad); color: var(--bad); }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 10px 0 0; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li { display: flex; gap: 8px; align-items: center; }
+li .open { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .x { flex: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Verbo Live</h1>
+  <p id="intro"></p>
+  <div id="msg" class="msg" hidden></div>
+  <button id="scan" class="primary big"></button>
+  <p id="or"></p>
+  <form id="form" class="row">
+    <input id="addr" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="go" type="submit"></button>
+  </form>
+  <h2 id="recent-h" hidden></h2>
+  <ul id="recent"></ul>
+</main>
+<script>
+"use strict";
+const ru = (navigator.language || "").toLowerCase().startsWith("ru");
+const T = ru ? {
+  intro: "Слушайте перевод служения в наушниках. Звук не прерывается, даже если экран заблокирован.",
+  scan: "Сканировать QR-код церкви", or: "или введите адрес с экрана церкви:", go: "Открыть",
+  placeholder: "адрес, например church.example.com", recent: "Недавние", remove: "Убрать",
+  busy: "Подключение…", unreachable: "Не удаётся связаться с компьютером церкви. Служение начато? Попробуйте ещё раз или отсканируйте код.",
+} : {
+  intro: "Listen to the service interpretation in your headphones. The sound keeps going even with the screen locked.",
+  scan: "Scan the church QR code", or: "or type the address shown at church:", go: "Open",
+  placeholder: "address, e.g. church.example.com", recent: "Recent", remove: "Remove",
+  busy: "Connecting…", unreachable: "Can't reach the church computer. Has the service started? Try again or scan the code.",
+};
+document.documentElement.lang = ru ? "ru" : "en";
+const $ = (id) => document.getElementById(id);
+$("intro").textContent = T.intro; $("scan").textContent = T.scan; $("or").textContent = T.or; $("go").textContent = T.go;
+$("addr").placeholder = T.placeholder; $("recent-h").textContent = T.recent;
+// the app: Android (window.VerboApp) or iPhone (webkit message handler "verbo"); both take a JSON string
+const send = (o) => {
+  const j = JSON.stringify(o);
+  if (window.VerboApp) window.VerboApp.post(j);
+  else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.verbo) window.webkit.messageHandlers.verbo.postMessage(j);
+};
+
+function msg(kind, text) {
+  $("msg").hidden = !text;
+  $("msg").className = "msg" + (kind === "error" ? " error" : "");
+  $("msg").textContent = text || "";
+}
+function show(list) {
+  $("recent-h").hidden = !list.length;
+  $("recent").replaceChildren(...list.map((url) => {
+    const li = document.createElement("li");
+    const open = document.createElement("button"); open.className = "open"; open.textContent = url.replace(/^https?:\/\//, "");
+    open.onclick = () => send({ type: "open", url });
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "✕"; x.setAttribute("aria-label", T.remove);
+    x.onclick = () => send({ type: "forget", url });
+    li.append(open, x); return li;
+  }));
+}
+// answers from the app
+window.verboStart = (o) => {
+  if (o.recent) show(o.recent);
+  if (o.kind === "busy") msg("info", T.busy);
+  else if (o.kind === "error") msg("error", o.text);
+  else if (o.kind === "idle") msg("", "");
+};
+$("scan").onclick = () => send({ type: "scan" });
+$("form").onsubmit = (e) => { e.preventDefault(); const v = $("addr").value.trim(); if (v) send({ type: "open", url: v }); };
+if (new URLSearchParams(location.search).get("why") === "unreachable") msg("error", T.unreachable);
+send({ type: "hello" });
+</script>
+</body>
+</html>

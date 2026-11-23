@@ -1,0 +1,612 @@
+{
+ "version": 1,
+ "language_pair": "ru-en",
+ "note": "Starter glossary for Russian -> English. The first 14 terms are the owner's examples (P12 §19); the rest were compiled 2026-11-13 from common sermon vocabulary and errors seen in testing, for the owner to review. Suggestions for the translator, not forced substitutions.",
+ "entries": [
+  {
+   "ru": "Благодать",
+   "en": "grace",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "favor",
+     "when": "kindness between people, not God's grace"
+    }
+   ]
+  },
+  {
+   "ru": "Спасение",
+   "en": "salvation",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Покаяние",
+   "en": "repentance",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Оправдание",
+   "en": "justification",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "excuse",
+     "when": "an everyday excuse, not the doctrine"
+    }
+   ]
+  },
+  {
+   "ru": "Освящение",
+   "en": "sanctification",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "consecration",
+     "when": "dedicating a building or object"
+    }
+   ]
+  },
+  {
+   "ru": "Святой Дух",
+   "en": "the Holy Spirit",
+   "category": "theology",
+   "notes": "never 'Holy Ghost' unless quoting the KJV",
+   "alternatives": []
+  },
+  {
+   "ru": "Завет",
+   "en": "covenant",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "Testament",
+     "when": "Ветхий/Новый Завет = Old/New Testament"
+    }
+   ]
+  },
+  {
+   "ru": "Воскресение",
+   "en": "resurrection",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "Sunday",
+     "when": "the day of the week (воскресенье)"
+    }
+   ]
+  },
+  {
+   "ru": "Искупление",
+   "en": "redemption",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "atonement",
+     "when": "Christ's sacrifice paying for sin"
+    }
+   ]
+  },
+  {
+   "ru": "Вера",
+   "en": "faith",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "the faith",
+     "when": "the body of Christian teaching"
+    },
+    {
+     "en": "belief",
+     "when": "an opinion or conviction"
+    }
+   ]
+  },
+  {
+   "ru": "Милость",
+   "en": "mercy",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "grace",
+     "when": "when the pastor clearly means unearned favor"
+    }
+   ]
+  },
+  {
+   "ru": "Праведность",
+   "en": "righteousness",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Царство Божие",
+   "en": "the kingdom of God",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Вечная жизнь",
+   "en": "eternal life",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Вечеря Господня",
+   "en": "the Lord's Supper",
+   "category": "liturgy",
+   "notes": "real error seen in RE3: translated 'Lord's evenings'",
+   "alternatives": []
+  },
+  {
+   "ru": "Причастие",
+   "en": "Communion",
+   "category": "liturgy",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Крещение",
+   "en": "baptism",
+   "category": "liturgy",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Ветхий Завет",
+   "en": "the Old Testament",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Новый Завет",
+   "en": "the New Testament",
+   "category": "bible_book",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Священное Писание",
+   "en": "Scripture",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "Holy Scripture",
+     "when": "formal wording"
+    }
+   ]
+  },
+  {
+   "ru": "Евангелие",
+   "en": "the gospel",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "Gospel",
+     "when": "a book: the Gospel of John"
+    }
+   ]
+  },
+  {
+   "ru": "Благая весть",
+   "en": "the good news",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Прообраз",
+   "en": "type",
+   "category": "theology",
+   "notes": "Adam is a type of Christ; not 'prototype'",
+   "alternatives": [
+    {
+     "en": "foreshadowing",
+     "when": "a general picture of what is to come"
+    }
+   ]
+  },
+  {
+   "ru": "Грех",
+   "en": "sin",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Прощение",
+   "en": "forgiveness",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Примирение",
+   "en": "reconciliation",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Умилостивление",
+   "en": "propitiation",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Усыновление",
+   "en": "adoption",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Возрождение",
+   "en": "regeneration",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "new birth",
+     "when": "plain wording"
+    },
+    {
+     "en": "revival",
+     "when": "a spiritual awakening of many people"
+    }
+   ]
+  },
+  {
+   "ru": "Прославление",
+   "en": "glorification",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "praise",
+     "when": "worship in song"
+    }
+   ]
+  },
+  {
+   "ru": "Благочестие",
+   "en": "godliness",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Святость",
+   "en": "holiness",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Смирение",
+   "en": "humility",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Послушание",
+   "en": "obedience",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Искушение",
+   "en": "temptation",
+   "category": "theology",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "trial",
+     "when": "a test of faith (испытание)"
+    }
+   ]
+  },
+  {
+   "ru": "Лукавый",
+   "en": "the evil one",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Агнец Божий",
+   "en": "the Lamb of God",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Сын Человеческий",
+   "en": "the Son of Man",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Слово Божие",
+   "en": "the Word of God",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Царство Небесное",
+   "en": "the kingdom of heaven",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Святая Троица",
+   "en": "the Holy Trinity",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Спаситель",
+   "en": "the Savior",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Помазанник",
+   "en": "the Anointed One",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Первосвященник",
+   "en": "high priest",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Скиния",
+   "en": "the tabernacle",
+   "category": "place",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Ковчег Завета",
+   "en": "the ark of the covenant",
+   "category": "theology",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Мытарь",
+   "en": "tax collector",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Книжники",
+   "en": "scribes",
+   "category": "names",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Пятидесятница",
+   "en": "Pentecost",
+   "category": "liturgy",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Пасха",
+   "en": "Easter",
+   "category": "liturgy",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "Passover",
+     "when": "the Old Testament / Jewish feast, or the Last Supper"
+    }
+   ]
+  },
+  {
+   "ru": "Братья и сестры",
+   "en": "brothers and sisters",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Церковь",
+   "en": "church",
+   "category": "church",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "the Church",
+     "when": "all believers, the body of Christ"
+    }
+   ]
+  },
+  {
+   "ru": "Проповедь",
+   "en": "sermon",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Служение",
+   "en": "ministry",
+   "category": "church",
+   "notes": "",
+   "alternatives": [
+    {
+     "en": "service",
+     "when": "a church service (богослужение)"
+    }
+   ]
+  },
+  {
+   "ru": "Богослужение",
+   "en": "worship service",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Пресвитер",
+   "en": "elder",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Дьякон",
+   "en": "deacon",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Пастор",
+   "en": "pastor",
+   "category": "church",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Голгофа",
+   "en": "Calvary",
+   "category": "theology",
+   "notes": "live 2026-11-18: «Голгофский крест» -> \"the cross at Calvary\", never \"the Golgotha cross\"",
+   "alternatives": [
+    {
+     "en": "Golgotha",
+     "when": "quoting the Gospel text that names Golgotha"
+    }
+   ]
+  },
+  {
+   "ru": "Гнев Божий",
+   "en": "the wrath of God",
+   "category": "theology",
+   "notes": "never \"God's anger\"",
+   "alternatives": []
+  },
+  {
+   "ru": "Община",
+   "en": "church",
+   "category": "church",
+   "notes": "a local church / congregation, never \"community\"",
+   "alternatives": [
+    {
+     "en": "congregation",
+     "when": "the people gathered for the service"
+    }
+   ]
+  },
+  {
+   "ru": "Скамейка",
+   "en": "pew",
+   "category": "church",
+   "notes": "seats in the church hall, never \"benches\"",
+   "alternatives": [
+    {
+     "en": "bench",
+     "when": "a bench outside the church"
+    }
+   ]
+  },
+  {
+   "ru": "Копейка",
+   "en": "penny",
+   "category": "idiom",
+   "notes": "a coin: \"penny\", never \"kopek\". Keep ONE negation: «даже гнутой копейки не воровал» -> \"never stole a single penny\"",
+   "alternatives": []
+  },
+  {
+   "ru": "На вкус и цвет",
+   "en": "to suit everyone's taste",
+   "category": "idiom",
+   "notes": "idiom; «на вкус и цвет товарищей нет» -> \"to each his own\"; never \"taste and color\"",
+   "alternatives": []
+  },
+  {
+   "ru": "Меньше знаешь — крепче спишь",
+   "en": "what you don't know can't hurt you",
+   "category": "idiom",
+   "notes": "idiom; never \"the less you know, the longer you sleep\"",
+   "alternatives": []
+  },
+  {
+   "ru": "Нищие духом",
+   "en": "the poor in spirit",
+   "category": "phrase",
+   "notes": "Matthew 5:3",
+   "alternatives": []
+  },
+  {
+   "ru": "Благослови вас Бог",
+   "en": "God bless you",
+   "category": "liturgy",
+   "notes": "a blessing, never \"God blesses you\"",
+   "alternatives": []
+  },
+  {
+   "ru": "Помолимся",
+   "en": "let us pray",
+   "category": "liturgy",
+   "notes": "",
+   "alternatives": []
+  },
+  {
+   "ru": "Заместительная праведность",
+   "en": "substitutionary righteousness",
+   "category": "theology",
+   "notes": "keep the pastor's word; not \"imputed righteousness\" unless he says «вменённая»",
+   "alternatives": []
+  },
+  {
+   "ru": "Не влезай — убьёт",
+   "en": "Danger — keep out!",
+   "category": "phrase",
+   "notes": "a danger sign on electrical boxes; never translate as \"it will not kill you\"",
+   "alternatives": []
+  },
+  {
+   "ru": "Голгофский крест",
+   "en": "the cross at Calvary",
+   "category": "theology",
+   "notes": "never \"the Golgotha cross\"",
+   "alternatives": []
+  }
+ ]
+}
