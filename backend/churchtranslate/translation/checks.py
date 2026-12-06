@@ -80,6 +80,16 @@ def max_tokens_for(en: str) -> int:
     return min(600, 40 + 6 * len(en.split()))
 
 
+EN_FUNCTION_WORDS = {"the", "to", "that", "every", "each", "and", "of", "for", "with", "is", "are", "was", "they", "we",
+                     "you", "this", "these", "those", "have", "has", "not", "but", "our", "your",
+                     # live 2026-12-06 «Того, Who говорит», «тем, who служат Ему»: in 2205 lines these words fired
+                     # only on those two
+                     "who", "whom", "which", "what", "when", "where", "why", "him", "his", "her", "he", "she", "them",
+                     "their", "will", "would", "shall", "should", "be", "been", "in", "on", "at", "from", "by", "if",
+                     "so", "do", "does", "did", "it", "me", "my", "us", "were", "or", "than", "then", "there",
+                     "here"}  # fmt: skip
+
+
 def check_translation(
     en: str,
     ru: str,
@@ -141,6 +151,10 @@ def check_translation(
     kept = [w for w in latin if w not in invented]
     if invented:
         flags.append(Flag("invented_name", f"Words that are not in the English: {', '.join(invented[:6])}", "high"))
+    left = [w for w in kept if w.lower() in EN_FUNCTION_WORDS]
+    # «устранить every препятствие» (2026-11-29): a name or a quoted word is fine, these never are
+    if left and len(re.findall(r"[а-яё]+", ru.lower())) > len(latin):
+        flags.append(Flag("english_left", f"English words left in the translation: {', '.join(left[:6])}", "medium"))
     if kept:
         flags.append(Flag("untranslated_english", f"English words kept as-is: {', '.join(kept[:6])}", "low"))
 

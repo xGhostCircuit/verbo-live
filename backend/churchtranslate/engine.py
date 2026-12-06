@@ -22,6 +22,7 @@ from churchtranslate.asr.providers import build_provider
 from churchtranslate.asr.streaming import StreamingTranscriber
 from churchtranslate.audio import ASIO_HOST
 from churchtranslate.audio.auto import ignorable_name
+from churchtranslate.audio.boost import InputBoost
 from churchtranslate.audio.devices import DeviceRegistry, OutputRoute, route_outputs
 from churchtranslate.audio.dsp import SpeechCleanup
 from churchtranslate.audio.listen import ChannelListener
@@ -36,6 +37,7 @@ from churchtranslate.audio.routing import (
     to_dbfs,
     validate_routing,
 )
+from churchtranslate.audio.song_watch import SongWatch
 from churchtranslate.audio.sources import DeviceLostError, DeviceSource, FileSource
 from churchtranslate.bible.english import EnglishBible
 from churchtranslate.contracts import (
@@ -82,6 +84,7 @@ from churchtranslate.tts.voices_en import (
     resolve_voice_en,
 )
 
+AUDIO_STALL_S = 2.0  # no sound arriving this long during a live session: red warning (live 2026-12-06)
 log = logging.getLogger(__name__)
 RETIRE_MAX_S = 180.0  # longest the previous direction's voice may keep talking after a direction switch
 
@@ -241,17 +244,20 @@ class AudioEngine:
                                 proc.auto_gain and not proc.raw_bypass, proc.speech_gate_dbfs)  # fmt: skip
         last_meter = 0.0
         heard = RecognitionLevel(proc.speech_gate_dbfs)
+        boost = InputBoost(src.sample_rate)
         try:
             async for frame in src.frames():
                 routing = self.routing or routing
-                levels = channel_levels(frame.data, proc.speech_gate_dbfs)
+                wanted_db = self.settings.settings.audio_processing.device_boost_db.get(src.device_id, 0.0)
+                data = boost.process(frame.data, wanted_db)  # very quiet mixer; 0 = untouched
+                levels = channel_levels(data, proc.speech_gate_dbfs)
                 assert self.activity is not None
                 self.activity.update(levels)
-                mono = route_to_mono(frame.data, routing)
+                mono = route_to_mono(data, routing)
                 if hp:
                     mono = hp.process(mono)
                 if self.listener:
-                    self.listener.feed(frame.data, mono)
+                    self.listener.feed(data, mono)
                 mono16 = resampler.resample_chunk(mono) if resampler else mono
                 if cleanup.active:
                     mono16 = cleanup.process(mono16)
@@ -412,6 +418,13 @@ class SessionManager:
         self._preview_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tts-preview")
         # Phones follow the same timeline as the church voice (step 10).
         self.listeners = ListenerHub(lambda: self.settings.settings.listener.show_english)
+        # Mute all (owner 2026-12-06, songs): one switch for this computer, the sound system and phones; it can be
+        # turned on before Start session and carries into the session's voice
+        self.mute_all = False
+        self._flow: dict[str, Any] | None = None  # sound-flow watch (check_audio_flow)
+        self._song: SongWatch | None = None  # song hint (suggest only)
+        self.silenced = False  # Stop session pressed: voice and phones silent while the session finishes saving
+        self.listeners.muted = lambda: self.mute_all or self.silenced
         # Expressive speech (step 13): the pastor's delivery per English sentence, measured in its own thread.
         self.prosody_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="prosody")
         self.ring = AudioRing()
@@ -625,6 +638,7 @@ class SessionManager:
             self.speech_state, self.speech_error = "error", str(exc)[:300]
             self.bus.publish("speech.state", self.speech_status())
             return None
+        svc.set_muted(self.mute_all)
         self.speech, self._speech_key, self.speech_state = svc, key, "ready"
         self._speech_lang = voice.language
         if self.retiring is not None:
@@ -700,6 +714,13 @@ class SessionManager:
         if self.speech_state != "error":
             self.speech_state = "off"
 
+    def set_mute_all(self, on: bool) -> None:
+        self.mute_all = on
+        if self.speech:
+            self.speech.set_muted(on)
+        if not on:
+            self.listeners.unmuted()
+
     def set_listen_here(self, on: bool) -> None:
         """The operator's "Hear on this computer" button."""
         self.listen_here = on
@@ -716,7 +737,7 @@ class SessionManager:
         if self.speech:
             st = {**base, **self.speech.status()}
         else:
-            st = {**base, "voice": self.current_voice().id, "paused": False, "muted": False, "queued": 0,
+            st = {**base, "voice": self.current_voice().id, "paused": False, "muted": self.mute_all, "queued": 0,
                   "spoken": 0, "not_spoken": 0, "lag_s": None, "current": None}  # fmt: skip
         overlay = self.paid.speech_overlay()  # option A speaking: its phrase and its delay, not the silent local voice
         return {**st, **overlay} if overlay else st
@@ -802,6 +823,10 @@ class SessionManager:
         sid = new_id("ses")
         cfg = self.settings.settings
         self.set_listen_here(False)  # every session starts with this computer silent
+        self.silenced = False
+        if self.speech:
+            self.speech.start_again()
+            self.speech.set_muted(self.mute_all)
         src_label = f"file:{Path(file_path).name}" if source == "file" and file_path else "device"
         self.store.create_session(sid, name, src_label, provider_name, model)
         self.session = {"session_id": sid, "name": name, "source": src_label, "started": time.time(),
@@ -856,6 +881,8 @@ class SessionManager:
             self._recorder.setframerate(ASR_SAMPLE_RATE)
         inline = source == "file" and not realtime
         self.engine.sinks = [self._sink_inline if inline else self._sink]
+        if source != "file" and cfg.audio_processing.song_hint:
+            self._start_song_hint()
         self.engine.on_end = self._on_audio_end
         if not inline and self.transcriber is not None:
             self._asr_task = asyncio.create_task(self._asr_loop(), name="asr-loop")
@@ -973,6 +1000,68 @@ class SessionManager:
         self.listeners.live_segment(seg)
         return seg.segment_id
 
+    def check_audio_flow(self, now: float | None = None) -> None:
+        """Called every second during a live session (owner 2026-12-06: "why audio keeps disconnecting"). Live that day
+        41 s of the pastor never reached the app (the mixer's USB stopped sending, no device change, no warning).
+        Sound that stops arriving for AUDIO_STALL_S raises a red warning now; when it is back, the seconds lost are
+        shown and kept with the session (Problems)."""
+        now = time.monotonic() if now is None else now
+        tr = self.transcriber
+        if self.session is None or tr is None or self.session["source"].startswith("file"):
+            self._flow = None
+            return
+        f = self._flow
+        if f is None or f["sid"] != self.session["session_id"]:
+            self._flow = {"sid": self.session["session_id"], "recv": tr.received_s, "at": now, "told": False}
+            return
+        if tr.received_s > f["recv"] + 0.05:  # sound is arriving
+            if f["told"]:
+                stalled = now - f["at"]
+                missing = max(0.0, stalled - (tr.received_s - f["recv"]))  # what arrived late in a burst is not lost
+                msg = (f"Sound is back after {stalled:.0f} s. {missing:.0f} s of sound never reached the app: the "
+                       "pastor's words in that time were not heard or translated.")  # fmt: skip
+                log.warning("Audio flow resumed: %s", msg)
+                self.bus.publish("audio.resumed", {"stalled_s": round(stalled, 1), "lost_s": round(missing, 1)})
+                if missing >= 1.0:  # sound that only came late (in a burst) lost nothing
+                    self._problem("audio", msg)
+            f.update(recv=tr.received_s, at=now, told=False)
+        elif not f["told"] and now - f["at"] >= AUDIO_STALL_S:
+            dev = getattr(self.engine, "device", None)
+            name = dev.name if dev is not None else "the input"
+            log.warning("No sound has arrived from %s for %.0f s", name, now - f["at"])
+            self.bus.publish("audio.stalled", {"device": name, "since_s": round(now - f["at"], 1)})
+            f["told"] = True
+
+    def _start_song_hint(self) -> None:
+        """Song hint, suggest only (audio/song_watch.py): Live Studio shows "Song?"; nothing is muted or held."""
+        loop = asyncio.get_running_loop()
+
+        def changed(song: bool, info: dict[str, float | str]) -> None:
+            loop.call_soon_threadsafe(self.bus.publish, "music.state", {"song": song, **info})
+
+        watch = SongWatch(changed)
+        if not watch.start():
+            return
+        self._song = watch
+
+        async def feed(x: np.ndarray) -> None:
+            watch.feed(x)
+
+        self.engine.sinks.append(feed)
+
+    def _stop_song_hint(self) -> None:
+        if self._song is not None:
+            self._song.stop()
+            self._song = None
+            self.bus.publish("music.state", {"song": False})
+
+    def _problem(self, stage: str, message: str) -> None:
+        if self.session is None:
+            return
+        err = PipelineError(session_id=self.session["session_id"], stage=stage, message=message)
+        self.store.add_error(err)
+        self.bus.publish("error", err)
+
     def paid_gap(self, message: str) -> None:
         """Paid AI only: the connection was lost (or is back). Shown in Live Studio's Problems and kept with the
         session, so missed speech is never silent."""
@@ -990,11 +1079,18 @@ class SessionManager:
         if not self.session or self._stopping:
             return
         self._stopping = True
+        # Owner 2026-12-06: "when I press stop session it needs to stop right away" (reverses 11-18: the voice used
+        # to finish its queue). Voice and phones go silent now; hearing and translation still finish and are saved.
+        self.silenced = True
+        if self.speech:
+            self.speech.set_muted(True)  # also silences Instant's live voice (it follows this switch)
+            await self.speech.stop_now()
         try:
             if self.session["source"].startswith("file") and self.engine.source is not None:
                 self.engine.on_end = None
                 await self.engine.stop()
             self.engine.sinks = []
+            self._stop_song_hint()
             if self._asr_task:
                 self._asr_task.cancel()
                 self._asr_task = None
@@ -1013,6 +1109,7 @@ class SessionManager:
         if self.paid.voice is not None:  # failed start
             await self.paid.stop()
         self.engine.sinks = []
+        self._stop_song_hint()
         self.engine.on_end = None
         if self._asr_task:
             self._asr_task.cancel()

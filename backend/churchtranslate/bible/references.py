@@ -184,6 +184,7 @@ def find_references(text: str) -> list[ScriptureRef]:
     return [r for _, _, r in _find(text)]
 
 
+SERMON_CHAPTER_NAMED = 3
 _REL_VERSE = re.compile(rf"\b(?:and\s+)?verses?\s+(?P<v1>{NUM})\b(?:\s*{_RANGE}\s*(?P<v2>{NUM})\b)?", re.I)
 _REL_NEXT = re.compile(r"\b(?:the\s+)?(?:next\s+verse|verse\s+after\s+that|following\s+verse)\b", re.I)
 _REL_CHAPTER = re.compile(rf"\bchapter\s+(?P<ch>{NUM})\b(?!\s+of\b)", re.I)
@@ -194,6 +195,10 @@ class ReferenceTracker:
 
     def __init__(self) -> None:
         self.last: ScriptureRef | None = None
+        # Passages announced with a range ("Hebrews 12 verses 18 through 29"): the sermon's text. Live 2026-12-06,
+        # 40 minutes on, "verse 25" came after "Galatians 6" (18 verses) and was lost; it meant Hebrews 12:25.
+        self.passages: list[ScriptureRef] = []
+        self.named: dict[tuple[str, int], int] = {}  # chapter -> times named (the sermon's chapter is named most)
 
     def scan(self, text: str) -> list[ScriptureRef]:
         explicit = _find(text)
@@ -210,6 +215,11 @@ class ReferenceTracker:
             if new is not None:
                 self.last = new
                 out.append(new)
+                if not new.relative:
+                    self.named[(new.book, new.chapter)] = self.named.get((new.book, new.chapter), 0) + 1
+                if not new.relative and new.verse_start is not None and (new.verse_end or 0) > new.verse_start:
+                    self.passages = [p for p in self.passages if (p.book, p.chapter) != (new.book, new.chapter)]
+                    self.passages.insert(0, new)
         return out
 
     def _resolve(self, m: re.Match[str]) -> ScriptureRef | None:
@@ -222,6 +232,16 @@ class ReferenceTracker:
             return replace(last, verse_start=v, verse_end=v, spoken=m.group(), relative=True) if ok else None
         if m.re is _REL_VERSE:
             made = _make(last.book, last.chapter, _num(m["v1"]), _num(m["v2"]), m.group())
+            if made is None:  # no such verse there: the announced passage, only if the number is inside its range
+                v1 = _num(m["v1"])
+                home = next((p for p in self.passages if p.verse_start is not None and v1 is not None
+                             and p.verse_start <= v1 <= (p.verse_end or p.verse_start)), None)  # fmt: skip
+                if home is not None:
+                    made = _make(home.book, home.chapter, v1, _num(m["v2"]), m.group())
+                elif self.named:  # the chapter named most often (3+ times): the sermon's chapter
+                    (book, ch), n = max(self.named.items(), key=lambda kv: kv[1])
+                    if n >= SERMON_CHAPTER_NAMED:
+                        made = _make(book, ch, v1, _num(m["v2"]), m.group())
         else:
             made = _make(last.book, _num(m["ch"]), None, None, m.group())
         return replace(made, relative=True) if made else None

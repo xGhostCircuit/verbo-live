@@ -15,13 +15,14 @@ import os
 import re
 import socket
 import time
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from churchtranslate.listener.hub import MP3_RATE, Client, ListenerHub, encode_mp3
 
@@ -90,6 +91,30 @@ def create_listener_app(hub: ListenerHub) -> FastAPI:
         data = hub.audio[aid]
         hub.served_bytes += len(data)
         return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=600"})
+
+    @app.get("/stream.mp3")
+    async def stream(request: Request) -> Response:
+        """Screen-off mode (owner 2026-12-06): the church voice as one endless MP3, like internet radio, so a phone
+        browser keeps playing with the screen off. Same timeline as the clips; silence between sentences."""
+        client = hub.stream.connect("remote" if _via_tunnel(request.client, request.headers) else "local")
+        if client is None:
+            raise HTTPException(503, "Too many listeners")
+
+        async def body() -> AsyncIterator[bytes]:
+            try:
+                while True:
+                    chunk = await client.queue.get()
+                    if chunk is None:
+                        return
+                    hub.served_bytes += len(chunk)
+                    yield chunk
+            finally:
+                hub.stream.disconnect(client)
+
+        # plain chunked HTTP: works through the Cloudflare tunnel; never cached or transformed on the way
+        return StreamingResponse(body(), media_type="audio/mpeg",
+                                 headers={"Cache-Control": "no-cache, no-store, no-transform",
+                                          "X-Accel-Buffering": "no", "Accept-Ranges": "none"})  # fmt: skip
 
     @app.websocket("/ws")
     async def ws(socket_: WebSocket) -> None:
@@ -232,6 +257,7 @@ class ListenerServer:
             for c in list(self.hub.clients.values()):
                 with contextlib.suppress(asyncio.QueueFull):
                     c.queue.put_nowait(None)
+            self.hub.stream.close_all()
             self._server.should_exit = True
             if self._task:
                 with contextlib.suppress(Exception):

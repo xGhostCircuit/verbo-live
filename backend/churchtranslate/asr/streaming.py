@@ -216,6 +216,46 @@ def loop_runs(words: list[RecognizedWord]) -> list[tuple[int, int]]:
     return runs
 
 
+# English (live 2026-12-06): during communion music the local hearing wrote a lone "Amen." / "Thank you." every few
+# seconds, 7-13 s after anyone spoke (×19 in one service). Every real one that day came right after the pastor's own
+# words ("…in Christ's name we pray. Amen." 0.2-0.5 s later). A pass with nothing but these words, longer than this
+# after the last word heard, is not the pastor's speech. Held back where words are handed on (screen, translation,
+# phones); the recognizer's own context is left as it was (filtering inside the pass changed it, and on replay of the
+# 2026-12-06 communion music the recognizer then looped more: ×52 instead of ×15).
+# Live 2026-12-06: on a song the local hearing wrote "Holy. You will always be." ×190 and in a prayer "and your son was
+# just" ×15. Every copy was stamped at (almost) the same moment: 60 words at 128.9 s, 20+ words within 0.7 s. Nobody
+# speaks or sings that fast (real speech: 2-5 words/s). A word is held back when PILE_WORDS words already start
+# within PILE_S before it AND it repeats one of the last words shown. The first words of a pile are still shown.
+PILE_WORDS, PILE_S, PILE_RECENT = 10, 1.0, 30
+
+
+def piled_repeats(words: list[TimedWord], before: list[TimedWord]) -> set[int]:
+    """Indices of `words` that are stacked copies (see PILE_WORDS). `before`: words handed on just before."""
+    out: set[int] = set()
+    history = list(before)
+    for k, w in enumerate(words):
+        near = sum(1 for h in history[-PILE_WORDS * 3 :] if w.start - PILE_S <= h.start <= w.start + 0.01)
+        recent = {norm(h.text) for h in history[-PILE_RECENT:]}
+        if near >= PILE_WORDS and norm(w.text) in recent:
+            out.add(k)
+        history.append(w)
+    return out
+
+
+COURTESY_EN = frozenset({"amen", "thank", "you", "thanks"})
+COURTESY_GAP_S = 1.5
+
+
+def lone_courtesy(words: list[TimedWord], last_end: float | None, next_start: float | None) -> bool:
+    """Newly committed words that are only "Amen." / "Thank you.", with no speech just before or right after them
+    (English). Times are absolute (audio seconds)."""
+    if not words or len(words) > 4 or any(norm(w.text) not in COURTESY_EN for w in words):
+        return False
+    if next_start is not None and next_start - words[-1].end <= COURTESY_GAP_S:
+        return False  # "Thank you … for coming": the sentence goes on
+    return last_end is None or words[0].start - last_end > COURTESY_GAP_S
+
+
 # Captions Whisper learned from Russian videos and writes on silence, music or a cut word — never a sermon sentence.
 # Removed only when the WHOLE sentence is one of these (start of a pass or after .?!…), counted and logged.
 INVENTED_RU = (("продолжение", "следует"), ("спасибо", "за", "просмотр"), ("подписывайтесь", "на", "канал"),
@@ -260,8 +300,8 @@ class TranscriberStats:
     buffer_s: float = 0.0
     unrecognized_trimmed_s: float = 0.0  # audio trimmed with no recognizable words (music/noise)
     forced_commits: int = 0  # words committed by the stall guard rather than by agreement
-    loops_rejected: int = 0  # passes ignored because Whisper looped ("Исход, Исход, Исход, …"); Russian only
-    captions_removed: int = 0  # Whisper video captions removed («Продолжение следует...»); Russian only
+    loops_rejected: int = 0  # passes ignored because Whisper looped («Исход, Исход, …», "Amen. Amen."); both languages
+    captions_removed: int = 0  # invented captions removed («Продолжение следует...»; English lone "Amen." on music)
 
     def record(self, ms: float) -> None:
         self.passes += 1
@@ -301,6 +341,8 @@ class StreamingTranscriber:
         self.received_s = 0.0
         self._last_pass_at_s = 0.0
         self._loop_streak = 0
+        self._last_commit_end: float | None = None  # end of the last committed word (lone "Amen." check)
+        self._handed: list[TimedWord] = []  # last committed words (stacked-loop check), held-back ones included
 
     # ---------------------------------------------------------------- feeding
     def feed(self, mono16k: np.ndarray) -> None:
@@ -336,7 +378,14 @@ class StreamingTranscriber:
     def _prompt(self) -> str:
         # Only text whose audio has scrolled OUT of the window. Prompting with words
         # still inside the window makes Whisper skip them (verified omission bug).
-        before = [w.text for w in self.stab.committed if w.end <= self._buf_offset_s][-40:]
+        before = [w for w in self.stab.committed if w.end <= self._buf_offset_s][-40:]
+        # A run the recognizer already looped on ("Amen. Amen. …") is not context: prompting with it made Whisper
+        # write it again on music, pass after pass (live 2026-12-06). One copy is kept.
+        for a, b in reversed(loop_runs([RecognizedWord(w.text, w.start, w.end, None) for w in before])):
+            unit = next(n for n in (1, 2, 3) if (b - a) % n == 0 and all(
+                norm(before[a + k].text) == norm(before[a + k % n].text) for k in range(b - a)))  # fmt: skip
+            del before[a + unit : b]
+        before = [w.text for w in before]
         return f"{self.s.prompt_for_language()} {' '.join(before)}".strip()[-900:]
 
     def _cut(self, t: float) -> None:
@@ -377,6 +426,22 @@ class StreamingTranscriber:
 
     async def _emit(self, newly: list[TimedWord], final: bool = False) -> None:
         provisional = [] if final else self.stab.provisional
+        if newly:
+            piled = piled_repeats(newly, self._handed)
+            self._handed = (self._handed + newly)[-PILE_WORDS * 3 :]
+            if piled:
+                log.info("Recognizer stacked %d repeated words at %.1f s (a loop); not shown", len(piled),
+                         newly[min(piled)].start)  # fmt: skip
+                self.stats.loops_rejected += 1
+                newly = [w for k, w in enumerate(newly) if k not in piled]
+        if newly:
+            last_end, self._last_commit_end = self._last_commit_end, newly[-1].end
+            if self.s.language == "en" and lone_courtesy(newly, last_end,
+                                                         provisional[0].start if provisional else None):  # fmt: skip
+                log.info("Recognizer wrote a lone %r with no speech before it (music or silence); not shown",
+                         " ".join(w.text for w in newly))  # fmt: skip
+                self.stats.captions_removed += 1
+                newly = []
         if newly or not final:
             await self.on_delta(
                 TranscriptDelta(
@@ -409,21 +474,23 @@ class StreamingTranscriber:
             self.executor, self.provider.transcribe, audio, self._prompt()
         )
         self.stats.record((time.perf_counter() - t0) * 1000)
-        if self.s.language != "en":  # English path unchanged (owner rule, RU→EN branch); candidate for EN at RE13
-            runs = loop_runs(words)
-            if runs and self._loop_streak < LOOP_RETRIES:
-                # Ignore the whole pass and keep the audio: the next pass, with more audio, re-recognizes it.
-                # Never trim here — a looped window would otherwise look like "no words" and be cut (speech lost).
-                self._loop_streak += 1
-                self.stats.loops_rejected += 1
-                log.info("Recognizer looped (%s ×%d); pass ignored", words[runs[0][0]].text, runs[0][1] - runs[0][0])
-                await self._emit([])
-                return
-            if runs:  # still looping: drop only the repeated words, keep the rest of the pass
-                drop = {k for a, b in runs for k in range(a, b)}
-                words = [w for k, w in enumerate(words) if k not in drop]
-                self.stats.loops_rejected += 1
-            self._loop_streak = 0
+        # Loop guard for both languages (English since live 2026-12-06: over instrumental music the local hearing
+        # wrote "Thank you." ×463 and "Amen." ×564, zero-length, and phones heard «Спасибо. Спасибо. Спасибо.»)
+        runs = loop_runs(words)
+        if runs and self._loop_streak < LOOP_RETRIES:
+            # Ignore the whole pass and keep the audio: the next pass, with more audio, re-recognizes it.
+            # Never trim here — a looped window would otherwise look like "no words" and be cut (speech lost).
+            self._loop_streak += 1
+            self.stats.loops_rejected += 1
+            log.info("Recognizer looped (%s ×%d); pass ignored", words[runs[0][0]].text, runs[0][1] - runs[0][0])
+            await self._emit([])
+            return
+        if runs:  # still looping: drop only the repeated words, keep the rest of the pass
+            drop = {k for a, b in runs for k in range(a, b)}
+            words = [w for k, w in enumerate(words) if k not in drop]
+            self.stats.loops_rejected += 1
+        self._loop_streak = 0
+        if self.s.language != "en":  # Russian-only caption filters (English path unchanged here)
             invented = invented_sentences(words)
             if invented:  # «Продолжение следует...» on a cut word/silence: not the pastor's speech
                 log.info("Recognizer wrote a video caption (%s); removed",

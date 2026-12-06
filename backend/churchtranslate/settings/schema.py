@@ -7,7 +7,7 @@ together with the feature that consumes them (no dead controls in the UI).
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -44,6 +44,20 @@ class AudioProcessingSettings(BaseModel):
     )
     auto_gain: bool = Field(
         default=False, description="Bring speech to a steady level before recognition (too quiet or uneven feed)."
+    )
+    device_boost_db: dict[str, Annotated[float, Field(ge=0.0, le=60.0)]] = Field(
+        default_factory=dict,
+        description="Fixed boost (dB) per input device for a feed that is far too quiet (owner 2026-11-29, USB mixer).",
+    )
+    song_hint: bool = Field(
+        default=True,
+        description='Mac: show "Song?" in Live Studio when the built-in sound classifier hears singing or music. '
+        "Suggest only: nothing is muted or held (owner 2026-12-06).",
+    )
+    quiet_boost: bool = Field(
+        default=True,
+        description="Raise a VERY quiet feed (speech ~40 dB too low, e.g. a recorder or a low mixer AUX) so the "
+        "local and paid recognizers hear it (owner 2026-11-19). A normal feed is untouched.",
     )
 
 
@@ -186,7 +200,7 @@ class SpeechSettings(BaseModel):
     english_rate_unhurried: float = Field(
         default=0.85, ge=0.7, le=1.4,
         description="English voice speed when no other sentence is waiting (Russian → English, owner 2026-11-18). A "
-        "speaker with long Russian sentences left the voice silent ~35% of the time (English is ~2/3 the length of "
+        "pastor with long Russian sentences left the voice silent ~35% of the time (English is ~2/3 the length of "
         "the Russian); speaking slower then fills the pauses. With sentences waiting, english_rate (+ catch-up).",
     )  # fmt: skip
     rate: float = Field(default=1.0, ge=0.7, le=1.4, description="Speaking speed (1.0 = natural).")

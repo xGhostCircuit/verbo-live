@@ -3,11 +3,12 @@ music_features.csv (every 1 s): time, level, 8 s loudness range, low<300 Hz shar
   pause share (100 ms blocks >15 dB below the loud parts) - speech has many pauses, songs almost none.
 music_periods.csv: start,end,seconds,avg features, OpenAI words spoken during it (= song lyrics translated).
 Labels are a heuristic guess ("music?"); the audio_*.flac files hold the sound to label properly later."""
-import json, sys, time
+import json, os, sys, time
 from collections import deque
 from datetime import datetime
 from pathlib import Path
 import numpy as np, sounddevice as sd
+GAIN = 10 ** (float(os.environ.get("WATCH_GAIN_DB", "0")) / 20)  # same boost as the app gives this input
 OUT = Path(sys.argv[1]); PAID = Path.home() / "Library/Application Support/ChurchTranslate Pro/paid_logs"
 feat = open(OUT / "music_features.csv", "a", buffering=1); per = open(OUT / "music_periods.csv", "a", buffering=1)
 def now(): return datetime.now().strftime("%H:%M:%S")
@@ -21,13 +22,13 @@ def words_between(a, b):
             except ValueError: continue
             if e.get("kind") == "text" and a <= e["t"] <= b: n += len(e.get("delta", "").split())
     return n
-idx = next(i for i, d in enumerate(sd.query_devices()) if "Scarlett" in d["name"] and d["max_input_channels"] > 0)
+idx = next(i for i, d in enumerate(sd.query_devices()) if os.environ.get("WATCH_DEVICE", "Scarlett") in d["name"] and d["max_input_channels"] > 0)
 ch = sd.query_devices(idx)["max_input_channels"]
 blocks = deque(maxlen=80); sec = []; state = "speech/quiet"; cand = None; start = None; acc = []
 say("music watch started")
 with sd.InputStream(device=idx, channels=ch, samplerate=16000, dtype="float32", blocksize=1600) as s:
     while True:
-        x, _ = s.read(1600); m = x[:, 0].astype(np.float64)
+        x, _ = s.read(1600); m = x[:, 0].astype(np.float64) * GAIN
         blocks.append(20 * np.log10(np.sqrt((m ** 2).mean()) + 1e-9)); sec.append(m)
         if len(sec) < 10: continue
         a = np.concatenate(sec); sec = []

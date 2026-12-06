@@ -139,8 +139,8 @@ export default function SettingsPage({
         label: "Interpretation direction",
         hint: (
           <>
-            Choose the language the speaker speaks. Speech recognition, translation, voice, Bible text and
-            the phone page follow this choice. Only parts that are built and tested run: a part marked as not
+            Choose the language the speaker speaks. Speech recognition, translation, voice, Bible text and the
+            phone page follow this choice. Only parts that are built and tested run: a part marked as not
             built yet is skipped, never faked.
           </>
         ),
@@ -156,8 +156,8 @@ export default function SettingsPage({
         label: "English Bible (Russian → English)",
         hint: (
           <>
-            When the speaker quotes Scripture in Russian, the English translation uses this Bible’s wording and
-            English verse numbers (Russian Псалом 22 is English Psalm 23). Import the ESV once on each
+            When the speaker quotes Scripture in Russian, the English translation uses this Bible’s wording
+            and English verse numbers (Russian Псалом 22 is English Psalm 23). Import the ESV once on each
             computer from your church’s own copy.
           </>
         ),
@@ -326,6 +326,17 @@ export default function SettingsPage({
             checked={p.auto_gain}
             onChange={(v) => set("audio_processing", { auto_gain: v })}
             label="Automatic volume"
+          />
+        ),
+      },
+      {
+        label: "Song hint",
+        hint: "Mac only. Shows “Song?” at the top when singing or music is heard. Suggest only: nothing is muted or held.",
+        node: (
+          <Switch
+            checked={p.song_hint}
+            onChange={(v) => set("audio_processing", { song_hint: v })}
+            label="Song hint"
           />
         ),
       },

@@ -206,9 +206,10 @@ def test_a_voice_that_cannot_load_after_a_direction_change_is_logged(client, cap
     assert "could not be prepared: voice model missing" in caplog.text
 
 
-def test_stop_session_finishes_what_the_pastor_already_said(client, monkeypatch):
+def test_stop_session_goes_silent_at_once_and_saves_what_was_said(client, monkeypatch):
     """Owner, live 2026-11-18: "when I click stop session it stops translation immediately, not letting it finish".
-    Stop in the middle of a real-time session: every word already heard is translated and handed to the voice.
+    Owner 2026-12-06 reversed it: "when I press stop session it needs to stop right away". Stop: the voice and the
+    phones go silent at once, and every word already heard is still translated and saved (rule 1).
     TEST FIXTURES: ScriptedAsr, EnglishFake translator, ToneEngine voice, silent clock (no sound)."""
     import churchtranslate.engine as engine_mod  # noqa: PLC0415
     from churchtranslate.tts.engines import ToneEngine  # noqa: PLC0415
@@ -240,10 +241,8 @@ def test_stop_session_finishes_what_the_pastor_already_said(client, monkeypatch)
     assert heard and RU.startswith(heard.split()[0])
     assert " ".join(t["en_text"] for t in tr) == heard  # every word heard before Stop is in a translation
     assert all(t["status"] == "translated" for t in tr)
-    for _ in range(300):  # the voice keeps going after Stop until it has said everything
-        done = {tid for tid, st in spoken if st == "spoken"}
-        if done >= {t["thought_id"] for t in tr}:
-            break
-        time.sleep(0.05)
-    assert {tid for tid, st in spoken if st == "spoken"} >= {t["thought_id"] for t in tr}
-    assert not [x for x in spoken if x[1] in ("not_spoken", "interrupted")]
+    time.sleep(0.5)
+    n = len(spoken)
+    time.sleep(0.5)
+    assert len(spoken) == n  # nothing more reaches the phones after Stop
+    assert sessions.speech is None or sessions.speech.stopped

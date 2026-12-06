@@ -46,6 +46,18 @@ def test_voice_is_off_until_enabled_then_controls_work(client):
     assert client.get("/api/speech/status", headers=H).json()["state"] == "off"
 
 
+def test_mute_all_works_before_the_voice_starts_and_carries_into_it(client):
+    # owner 2026-12-06: the Mute all button sits next to Start session too
+    client.patch("/api/settings", json={"speech": {"enabled": False}}, headers=H)
+    assert client.post("/api/speech/mute", headers=H).json()["muted"] is True  # no voice yet: no 409
+    assert client.app.state.sessions.listeners.muted() is True  # phones follow the same switch
+    client.patch("/api/settings", json={"speech": {"enabled": True, "voice": "piper-ruslan"}}, headers=H)
+    st = client.get("/api/speech/status", headers=H).json()
+    assert st["state"] == "ready" and st["muted"] is True  # the new voice starts muted
+    assert client.post("/api/speech/unmute", headers=H).json()["muted"] is False
+    assert client.app.state.sessions.listeners.muted() is False
+
+
 def test_preview_returns_audio_for_the_browser(client):
     r = client.post("/api/speech/preview", json={"voice": "silero-baya", "text": "Проверка, глава 3."}, headers=H)
     assert r.status_code == 200 and r.headers["content-type"] == "audio/wav" and r.content[:4] == b"RIFF"

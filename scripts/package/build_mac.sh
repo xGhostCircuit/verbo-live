@@ -26,6 +26,9 @@ echo "== 1/6 Python runtime + AI engine (offline, from the lock file)"
 uv python install --no-bin cpython-3.12-macos-aarch64-none >/dev/null
 PY_SRC="$(ls -d /Volumes/CTBuild/pythons/cpython-3.12*-macos-aarch64-none | grep -v -- '-3.12-macos' | head -1)"
 # rebuilt whenever the package list or Python changes (2026-11-20: before, a new package was silently left out)
+# Song hint helper (macOS sound classifier, suggest only): built here so every Mac edition has it
+SA="$ROOT/backend/churchtranslate/audio/macos"
+swiftc -O -o "$SA/sa_stream" "$SA/sa_stream.swift"
 (cd "$ROOT/backend" && uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt) > "$B/requirements.new"
 print -r -- "$(basename "$PY_SRC")" >> "$B/requirements.new"
 if [[ ! -f "$B/runtime.done" ]] || ! cmp -s "$B/requirements.new" "$B/requirements.txt"; then

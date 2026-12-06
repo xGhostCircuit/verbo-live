@@ -346,6 +346,8 @@ export interface Settings {
     raw_bypass: boolean;
     noise_suppression: boolean;
     auto_gain: boolean;
+    device_boost_db: Record<string, number>; // fixed boost per input device (very quiet mixer feed), 0-60 dB
+    song_hint: boolean; // Mac: "Song?" in the top bar (suggest only)
   };
   asr: {
     provider: string;

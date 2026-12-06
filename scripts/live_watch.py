@@ -20,8 +20,10 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 import soundfile as sf
+from churchtranslate.audio.boost import InputBoost  # the app's own boost (backs off when loud)
 
 APP = Path.home() / "Library/Application Support/ChurchTranslate Pro"
+GAIN = 10 ** (float(os.environ.get("WATCH_GAIN_DB", "0")) / 20)  # same boost as the app gives this input
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
 DEVICE = os.environ.get("WATCH_DEVICE", "Scarlett")
@@ -47,13 +49,15 @@ def audio() -> None:
         nonlocal part, f, started
         while (OUT / f"audio_{part:03d}.flac").exists():
             part += 1
-        f = sf.SoundFile(OUT / f"audio_{part:03d}.flac", "w", 16000, 1, format="FLAC")
+        f = sf.SoundFile(OUT / f"audio_{part:03d}.flac", "w", 16000, 1, format="FLAC", subtype="PCM_24")
         started = time.time()
 
+    BOOST = InputBoost(sr); BOOST_DB = float(os.environ.get("WATCH_GAIN_DB", "0"))
     open_part()
     with sd.InputStream(device=idx, channels=ch, samplerate=sr, dtype="float32", blocksize=4800) as s:
         while True:
             x, _ = s.read(4800)
+            x = BOOST.process(x, BOOST_DB)
             mono = x[:, 0]
             f.write(mono[::3])  # 48k -> 16k (speech band; fine for review + re-transcription)
             acc.append(x)

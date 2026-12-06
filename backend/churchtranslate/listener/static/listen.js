@@ -22,10 +22,13 @@ const state = {
   volume: store.get("volume", 1), muted: false, theme: store.get("theme", null),
   queue: [], current: null, played: new Set(), lines: new Map(), ws: null, retry: 0, ended: false, live: "",
   appQueue: 0, appBusy: false,  // app only: sentences waiting / sound playing in the app
+  // screen-off mode (owner 2026-12-06), phone browsers only: one continuous stream instead of a clip per sentence
+  screenOff: !native && store.get("screenoff", false), streaming: false,
 };
 // sound still playing or waiting on this phone (browser: this page's player; app: the app's player)
 const busy = () => (native ? state.appBusy : !!state.current || state.queue.length > 0);
 const player = $("player");
+const streamPlayer = $("stream");
 
 // ------------------------------------------------------------------ language of the page
 // English → Russian: the page is Russian (as written in index.html). Russian → English (RE7): the same page in English;
@@ -46,6 +49,8 @@ const EN = {
   artist: "English interpretation", srcBtn: "RU", srcTitle: "Show the Russian text",
   liveLabel: "🎙 Speaker now (Russian, not final):",
   getapp: "Have the Verbo Live app? Open it in the app: the sound keeps going with the screen locked.",
+  screenoff: "Keep playing with the screen off",
+  screenoffHint: "The voice comes as one continuous sound and keeps going when the screen turns off.",
 };
 const RU = {
   mute: "Выключить звук", unmute: "Включить звук", connecting: "Подключение…", reconnecting: "Переподключение…",
@@ -146,7 +151,7 @@ function handle(ev) {
       break;
     case "sentence": upsert(d); break;
     case "live": state.live = d.text || ""; renderLive(); break;
-    case "speak": if (!native) onSpeak(ev.seq, d); break;
+    case "speak": if (!native) { if (state.streaming) streamMark(d); else onSpeak(ev.seq, d); } break;
     case "stop":
       if (!native && state.current && state.current.id === d.id) { player.pause(); state.current = null; mark(null); }
       break;
@@ -337,6 +342,57 @@ function playNext() {
   renderBehind();
 }
 
+// ------------------------------------------------------------------ screen-off mode: one endless stream (like radio)
+// A phone browser suspends this page's JS when the screen turns off, so the next sentence's clip never starts. The
+// stream is one <audio> that never ends: the church computer sends each sentence when the church voice plays it and
+// silence in between, and the browser keeps playing it locked. The text still comes over the connection as before.
+const STREAM_LAG_MS = 800;  // roughly how far the stream plays behind the church voice (0.5 s measured, desktop Chrome)
+// The browser's own "buffered ahead" figure is not the real delay (desktop Chrome: 2.25 s shown, 0.5 s measured), so
+// the first figure after it starts is taken as normal; 4 s more than that (after a network hiccup): start from now.
+const STREAM_MAX_LAG_S = 4;
+let streamFails = 0, streamPlayed = false, streamRetry = null, streamMarkTimer = null, streamBase = null;
+function startStream() {
+  clearTimeout(streamRetry); streamRetry = null;
+  state.streaming = true;
+  streamBase = null;
+  streamPlayer.src = "/stream.mp3?t=" + Date.now();  // a new connection, never a cached copy
+  streamPlayer.volume = state.volume;
+  streamPlayer.muted = state.muted;
+  return streamPlayer.play().then(() => { $("tap").hidden = true; }).catch(() => { $("tap").hidden = false; });
+}
+function streamMark(d) {
+  setTimeout(() => {
+    mark(d.id);
+    clearTimeout(streamMarkTimer);
+    streamMarkTimer = setTimeout(() => mark(null), (Number(d.duration_s) || 0) * 1000);
+  }, STREAM_LAG_MS);
+}
+streamPlayer.addEventListener("playing", () => { streamFails = 0; streamPlayed = true; $("buffering").hidden = true; });
+streamPlayer.addEventListener("waiting", () => { $("buffering").hidden = false; });
+// the phone (or another app, a call) paused it: one tap starts it again from now
+streamPlayer.addEventListener("pause", () => { if (state.streaming && !streamRetry) $("tap").hidden = false; });
+function streamLost() {
+  if (!state.streaming || streamRetry) return;
+  // An older church computer has no stream: after 3 failures without ever playing, use the clips as before
+  if (!streamPlayed && ++streamFails >= 3) { state.streaming = false; streamPlayer.removeAttribute("src"); return; }
+  if (streamPlayed) streamFails++;
+  streamRetry = setTimeout(startStream, Math.min(10000, 1000 * 2 ** Math.min(streamFails, 4)));
+}
+streamPlayer.addEventListener("error", streamLost);
+streamPlayer.addEventListener("ended", streamLost);
+function streamLag() {
+  const b = streamPlayer.buffered;
+  return b.length ? b.end(b.length - 1) - streamPlayer.currentTime : 0;
+}
+function checkStreamLag() {
+  if (!state.streaming || streamPlayer.paused || !streamPlayed) return;
+  const lag = streamLag();
+  if (streamBase === null) streamBase = lag;
+  else if (lag > streamBase + STREAM_MAX_LAG_S) startStream();
+}
+setInterval(checkStreamLag, 5000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkStreamLag(); });
+
 function release(item) { if (item && item.blob) { URL.revokeObjectURL(item.blob); item.blob = null; } }
 player.addEventListener("ended", () => { release(state.current); state.current = null; mark(null); playNext(); });
 player.addEventListener("error", () => { release(state.current); state.current = null; playNext(); });
@@ -387,6 +443,7 @@ checkVersion();
 $("update-btn").addEventListener("click", () => location.reload());
 $("tap-btn").addEventListener("click", () => {
   if (native) { $("tap").hidden = true; native.send({ type: "resume" }); return; }
+  if (state.streaming) { startStream(); return; }  // from now, not from where it paused
   player.play().then(() => { $("tap").hidden = true; }).catch(() => {}); });
 
 // ------------------------------------------------------------------ controls
@@ -396,6 +453,8 @@ $("start-btn").addEventListener("click", async () => {
   state.started = true;
   if (native) {
     native.send({ type: "start", mode: state.mode, volume: state.volume, muted: state.muted });
+  } else if (state.mode !== "text" && state.screenOff) {
+    startStream();  // started by this tap, so the phone allows its sound
   } else if (state.mode !== "text") {
     // iOS/Android only allow sound after a tap: play a short silence now to unlock this audio element.
     player.src = "/silence.mp3";
@@ -405,10 +464,13 @@ $("start-btn").addEventListener("click", async () => {
   follow();
 });
 for (const r of document.querySelectorAll('input[name="mode"]')) r.checked = r.value === state.mode;
+$("screenoff").checked = state.screenOff;
+$("screenoff").addEventListener("change", (e) => { state.screenOff = e.target.checked; store.set("screenoff", state.screenOff); });
 
 $("mute-btn").addEventListener("click", () => {
   state.muted = !state.muted;
   player.muted = state.muted;
+  streamPlayer.muted = state.muted;
   if (native) native.send({ type: "volume", volume: state.volume, muted: state.muted });
   $("mute-btn").textContent = state.muted ? "🔇" : "🔊";
   $("mute-btn").setAttribute("aria-pressed", String(state.muted));
@@ -418,6 +480,7 @@ $("volume").value = state.volume;
 $("volume").addEventListener("input", (e) => {
   state.volume = Number(e.target.value);
   player.volume = state.volume;
+  streamPlayer.volume = state.volume;
   store.set("volume", state.volume);
   if (native) native.send({ type: "volume", volume: state.volume, muted: state.muted });
 });
@@ -446,6 +509,8 @@ $("theme-btn").addEventListener("click", () => {
 
 // "No app and no sign-up" would be wrong inside the app
 if (native) { const noapp = document.querySelector('[data-i18n="noapp"]'); if (noapp) noapp.hidden = true; }
+// The app already plays with the screen locked: no screen-off switch there
+if (native) $("screenoff-row").hidden = true;
 // Android browser: offer the free Verbo Live app (opens this same church in the app; without the app installed
 // the phone goes to the download page on verbolive.com)
 if (!native && /Android/i.test(navigator.userAgent)) {

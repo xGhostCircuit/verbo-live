@@ -9,10 +9,13 @@ import {
   History,
   ListChecks,
   Mic2,
+  MicOff,
+  Music,
   Package,
   QrCode,
   Radio,
   Settings as SettingsIcon,
+  Smartphone,
   X,
   Wifi,
   WifiOff,
@@ -228,6 +231,28 @@ export default function App() {
                       : "Checking internet…"}
               </Badge>
             </span>
+            {state.song && (
+              <span
+                title="The sound classifier hears singing or music. Suggest only: translation goes on as usual; use Mute all if you want silence."
+                data-testid="song-hint"
+              >
+                <Badge tone="warn">
+                  <Music size={12} />
+                  Song?
+                </Badge>
+              </span>
+            )}
+            {state.stalled && (
+              <span
+                title="No sound is arriving from the input during the live session"
+                data-testid="no-sound"
+              >
+                <Badge tone="danger">
+                  <MicOff size={12} />
+                  No sound from {state.stalled.device}
+                </Badge>
+              </span>
+            )}
             <Badge tone={state.connected ? "ok" : "danger"}>
               {state.connected ? <Wifi size={12} /> : <WifiOff size={12} />}
               {state.connected ? "Engine connected" : "Reconnecting to engine…"}
@@ -242,6 +267,22 @@ export default function App() {
             >
               QR code
             </Button>
+            {state.listener?.state === "running" &&
+              (() => {
+                const wifi = state.listener.listeners?.local ?? 0;
+                const web = state.listener.listeners?.remote ?? 0;
+                return (
+                  <span
+                    title={`Phones listening now: ${wifi} on the church Wi-Fi, ${web} over the internet`}
+                    data-testid="phones-count"
+                  >
+                    <Badge tone={wifi + web > 0 ? "ok" : "neutral"}>
+                      <Smartphone size={12} />
+                      {wifi + web}
+                    </Badge>
+                  </span>
+                );
+              })()}
           </header>
 
           <main className="flex-1 min-h-0 overflow-auto">

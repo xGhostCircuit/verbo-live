@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from churchtranslate.paid.claude import ONLY_TRANSLATION, SCHEMA, is_translation
+from churchtranslate.paid.claude import CHOOSE_RULE, CHOOSING_SCHEMA, extra_rules, is_translation, schema_for
 from churchtranslate.paid.usage import OPENAI_TEXT_PER_M, Usage
 from churchtranslate.translation.providers import Completion, TranslatorError
 
@@ -43,7 +43,10 @@ class OpenAiTextTranslator:
         system = "".join(m["content"] for m in messages if m["role"] == "system")
         chat = [m for m in messages if m["role"] != "system"]
         translating = is_translation(system)
-        sys_text = system + (ONLY_TRANSLATION if translating else "")
+        sys_text = system + (extra_rules(system) if translating else "")
+        schema_body = schema_for(system, chat)
+        if schema_body is CHOOSING_SCHEMA:
+            chat[-1] = {**chat[-1], "content": chat[-1]["content"] + CHOOSE_RULE}
         body: dict[str, Any] = {
             "model": self.model,
             "max_completion_tokens": max(400, max_tokens * 3),
@@ -51,7 +54,7 @@ class OpenAiTextTranslator:
             "messages": [{"role": "system", "content": sys_text}, *chat],
         }
         if translating:
-            schema = {"name": "translation", "strict": True, "schema": SCHEMA}
+            schema = {"name": "translation", "strict": True, "schema": schema_body}
             body["response_format"] = {"type": "json_schema", "json_schema": schema}
         t0 = time.perf_counter()
         try:

@@ -236,6 +236,10 @@ def create_app(token: str | None = None, start_background: bool = True) -> FastA
         while True:
             await asyncio.sleep(1.0)
             bus.publish("status", full_status())
+            try:
+                sessions.check_audio_flow()
+            except Exception:
+                log.exception("audio flow check failed")
 
     resources = ResourceMonitor(
         warn=lambda msg: bus.publish("error", PipelineError(stage="resources", message=msg, recoverable=True))
@@ -730,6 +734,11 @@ def create_app(token: str | None = None, start_background: bool = True) -> FastA
     @app.post("/api/speech/{action}", dependencies=[api])
     async def speech_control(action: Literal["pause", "resume", "mute", "unmute", "listen", "unlisten"]) -> Any:
         svc = sessions.speech
+        if action in ("mute", "unmute"):  # Mute all: works before Start session too (owner 2026-12-06)
+            sessions.set_mute_all(action == "mute")
+            status = sessions.speech_status()
+            bus.publish("speech.state", status)
+            return status
         if svc is None:
             raise HTTPException(409, "The voice is off.")
         if action in ("listen", "unlisten"):  # "Hear on this computer" (owner 2026-11-18)
@@ -740,8 +749,6 @@ def create_app(token: str | None = None, start_background: bool = True) -> FastA
             svc.pause()
         elif action == "resume":
             svc.resume()
-        else:
-            svc.set_muted(action == "mute")
         status = sessions.speech_status()
         bus.publish("speech.state", status)
         return status

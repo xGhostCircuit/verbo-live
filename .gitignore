@@ -68,3 +68,7 @@ editions/*/cloudflare.token
 editions/*/*/*.pkg
 models-windows/
 Main Software/
+
+# built by scripts/package/build_mac.sh (or on first use) from sa_stream.swift
+backend/churchtranslate/audio/macos/sa_stream
+scripts/macos/sa_live/sa_stream

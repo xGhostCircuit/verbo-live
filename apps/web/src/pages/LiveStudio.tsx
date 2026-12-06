@@ -10,10 +10,12 @@ import {
   Play,
   SlidersHorizontal,
   Square,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { fmtDuration, useLive } from "../lib/live";
-import type { Settings, Word } from "../lib/types";
+import type { Settings, SpeechStatusInfo, Word } from "../lib/types";
 import { Badge, Button, Card, Empty, Meter, Stat, Switch, cx, inputCls } from "../components/ui";
 import { AttentionItem, FlagBadges, PassageLine, ruText } from "../components/Attention";
 import { PlanBadge, VoiceCard } from "../components/Voice";
@@ -46,7 +48,7 @@ export default function LiveStudio({
   goAudio: () => void;
   goSettings: () => void;
 }) {
-  const [state] = useLive();
+  const [state, dispatch] = useLive();
   // The live session's direction wins; otherwise the one chosen in Settings (the next session will use it)
   const direction = state.session?.direction ?? settings?.languages.direction ?? "en-ru";
   const ruEn = direction === "ru-en";
@@ -96,6 +98,18 @@ export default function LiveStudio({
       setError((e as Error).message);
     }
   };
+  const muteAll = async (on: boolean) => {
+    // Mute all (owner 2026-12-06, songs): silent on this computer, the sound system and phones; translation goes on
+    setError(null);
+    try {
+      dispatch({
+        type: "speech.state",
+        data: await api<SpeechStatusInfo>(`/api/speech/${on ? "mute" : "unmute"}`, { json: {} }),
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const stop = async () => {
     setBusy(true);
     try {
@@ -105,6 +119,20 @@ export default function LiveStudio({
     }
   };
 
+  const muted = !!state.speech?.muted;
+  // Mute all sits next to Start and Stop session; it can be on before the session starts (owner 2026-12-06)
+  const muteButton = (
+    <Button
+      size="lg"
+      variant={muted ? "primary" : undefined}
+      icon={muted ? <Volume2 size={16} /> : <VolumeX size={16} />}
+      onClick={() => muteAll(!muted)}
+      title="Silent on this computer, the sound system and phones; new lines stay off this screen too. Translation keeps going and is saved (Sessions)."
+      data-testid="mute-all"
+    >
+      {muted ? "Unmute all" : "Mute all"}
+    </Button>
+  );
   const lv = state.levels;
   const lastSeg = state.segments.at(-1);
   const stats = state.asrStats;
@@ -126,6 +154,7 @@ export default function LiveStudio({
                   </div>
                 </div>
               </div>
+              {muteButton}
               <Button variant="danger" size="lg" icon={<Square size={16} />} onClick={stop} disabled={busy}>
                 Stop session
               </Button>
@@ -189,6 +218,7 @@ export default function LiveStudio({
                 </>
               )}
               <div className="flex-1" />
+              {muteButton}
               <Button
                 variant="live"
                 size="lg"

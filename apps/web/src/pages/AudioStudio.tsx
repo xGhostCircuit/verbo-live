@@ -60,6 +60,11 @@ function cfgFor(r: RoutingProfile, ch: number): ChannelConfig {
   );
 }
 
+const BOOST_STEPS = [0, 10, 20, 30, 40, 50, 60];
+// a value set another way (e.g. +45) is still shown
+const boostSteps = (now?: number) =>
+  now && !BOOST_STEPS.includes(now) ? [...BOOST_STEPS, now].sort((a, b) => a - b) : BOOST_STEPS;
+
 export default function AudioStudio({
   settings,
   onSettings,
@@ -148,6 +153,16 @@ export default function AudioStudio({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset local draft after a server-side change
     if (state.autoEpoch) setDraft(null);
   }, [state.autoEpoch]);
+
+  // Boost audio (owner 2026-11-29 / 12-06): a very quiet mixer feed raised by a fixed amount, saved for this device,
+  // works at once (also during a service); the meters show the boosted level
+  const setBoost = async (deviceId: string, db: number) => {
+    const r = await api<{ settings: Settings }>("/api/settings", {
+      method: "PATCH",
+      json: { audio_processing: { device_boost_db: { [deviceId]: db } } },
+    });
+    onSettings(r.settings);
+  };
 
   const setAuto = async (enabled: boolean) => {
     const r = await api<{ settings: Settings }>("/api/settings", {
@@ -478,14 +493,38 @@ export default function AudioStudio({
               title={audio!.device!.name}
               subtitle={`${channelCount} input channel${channelCount === 1 ? "" : "s"} exposed · ${audio!.sample_rate} Hz · ${audio!.device!.host_api}`}
               actions={
-                <Button
-                  size="sm"
-                  icon={scanning ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
-                  onClick={findSpeaking}
-                  disabled={scanning || channelCount < 2}
-                >
-                  {scanning ? "Listening for 4 s…" : "Find speaking channel"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  {settings && (
+                    <label
+                      className="flex items-center gap-1.5 text-xs text-muted"
+                      title="Raise a very quiet feed (a low mixer output) for the translator. Raises hiss and hum too: use the smallest step that brings speech to the green part of the meter. Saved for this device; works at once, also during a service."
+                    >
+                      Boost audio
+                      <select
+                        className={cx(inputCls, "h-7 py-0 text-xs w-auto")}
+                        data-testid="boost-audio"
+                        value={settings.audio_processing.device_boost_db?.[audio!.device!.device_id] ?? 0}
+                        onChange={(e) => void setBoost(audio!.device!.device_id, Number(e.target.value))}
+                      >
+                        {boostSteps(
+                          settings.audio_processing.device_boost_db?.[audio!.device!.device_id],
+                        ).map((db) => (
+                          <option key={db} value={db}>
+                            {db ? `+${db} dB` : "Off"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <Button
+                    size="sm"
+                    icon={scanning ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
+                    onClick={findSpeaking}
+                    disabled={scanning || channelCount < 2}
+                  >
+                    {scanning ? "Listening for 4 s…" : "Find speaking channel"}
+                  </Button>
+                </div>
               }
             >
               <div className="flex flex-wrap gap-2 mb-4" role="radiogroup" aria-label="Routing mode">

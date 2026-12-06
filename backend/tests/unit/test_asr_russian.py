@@ -175,10 +175,38 @@ def test_loop_detection_threshold():
     assert loop_runs(ws(*("и", "вот", "и", "вот"))) == []  # two repeats of a pair: real speech
 
 
-async def test_english_path_has_no_loop_guard():
-    """Owner rule: the English → Russian path is unchanged on this branch (guard is a candidate for EN at RE13)."""
-    t, _segs = await _run_looping(TEXT_EN, loops=2, language="en")
+async def test_english_loop_guard_keeps_every_real_word():
+    """English got the loop guard on 2026-12-06 (live: "Amen." ×564 and "Thank you." ×463 on music). TEST FIXTURE
+    loop («Исход» ×8) in front of real English: every real English word stays, once."""
+    t, segs = await _run_looping(TEXT_EN, loops=2, language="en")
+    assert [w.text for s in segs for w in s.words] == TEXT_EN.split()
+    assert t.stats.loops_rejected == 2
+
+
+async def test_english_without_a_loop_is_unchanged():
+    t, segs = await _run_looping(TEXT_EN, loops=0, language="en")
+    assert [w.text for s in segs for w in s.words] == TEXT_EN.split()
     assert t.stats.loops_rejected == 0
+
+
+def test_prompt_keeps_one_copy_of_a_looped_phrase():
+    """Live 2026-12-06: the committed "Amen. Amen. …" went back into the prompt and Whisper wrote it again on music."""
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+    from churchtranslate.asr.stabilizer import TimedWord  # noqa: PLC0415
+    from churchtranslate.asr.streaming import StreamingTranscriber  # noqa: PLC0415
+    from tests.conftest import ScriptedAsr  # noqa: PLC0415
+
+    async def nop(_x):
+        return None
+
+    t = StreamingTranscriber(ScriptedAsr([], lambda: 0.0), AsrSettings(language="en", vocabulary_prompt=""), "s",
+                             -50.0, nop, nop, ThreadPoolExecutor(1))  # fmt: skip
+    said = ["Jesus", "Christ", "our", "Lord.", *["Amen."] * 12, "Thank", "you.", "Thank", "you.", "Thank", "you.",
+            "Thank", "you.", "Thank", "you.", "Holy,", "holy,", "holy."]  # fmt: skip
+    t.stab.committed = [TimedWord(w, i, i + 0.5, 0.9) for i, w in enumerate(said)]
+    t._buf_offset_s = 100.0  # noqa: SLF001 - all of it scrolled out of the window
+    assert t._prompt() == "Jesus Christ our Lord. Amen. Thank you. Holy, holy, holy."  # noqa: SLF001
 
 
 TEXT_EN = "For God so loved the world. Grace is not something you earn."
@@ -300,3 +328,66 @@ def test_a_misheard_rehearing_at_the_same_moment_is_still_not_repeated():
         stab.insert(_timed(again), 0.0)
     text = [w.text for w in stab.committed] + [w.text for w in stab.flush()]
     assert text == ["we", "believe", "in", "God.", "Amen."]
+
+
+def _tw_abs(*items):
+    from churchtranslate.asr.stabilizer import TimedWord  # noqa: PLC0415
+
+    return [TimedWord(t, a, a + 0.4, 0.9) for t, a in items]
+
+
+def test_lone_amen_on_music_is_held_back_but_the_pastors_amen_stays():
+    """Timings from the live service 2026-12-06 (local hearing, session ses_3aaabc99): every real "Amen." came 0.2-0.5 s
+    after the pastor's own words; the invented ones came 7-13 s after anyone spoke, during communion music."""
+    from churchtranslate.asr.streaming import lone_courtesy  # noqa: PLC0415
+
+    # real: "...in Christ's name we pray." ended 2359.2, "Amen." at 2359.6 -> kept
+    assert not lone_courtesy(_tw_abs(("Amen.", 2359.6)), 2359.2, None)
+    assert not lone_courtesy(_tw_abs(("Amen.", 468.4)), 468.2, 471.8)
+    # invented: nothing said since 696.0, "Amen." 708.7 / "Thank you." 709.7 during the music -> held back
+    assert lone_courtesy(_tw_abs(("Amen.", 708.7), ("Thank", 709.7), ("you.", 710.0)), 696.0, None)
+    assert lone_courtesy(_tw_abs(("Amen.", 724.5)), 711.2, None)
+    assert lone_courtesy(_tw_abs(("Amen.", 0.0)), None, None)  # first words of a session, before anyone spoke
+    # "Thank you" that starts a real sentence (next words follow at once) is never held back
+    assert not lone_courtesy(_tw_abs(("Thank", 994.9), ("you", 995.2)), 990.0, 995.6)
+    # never touches longer speech
+    assert not lone_courtesy(_tw_abs(("Amen", 900.0), ("and", 900.3), ("amen.", 900.5), ("Yes,", 900.8),
+                                     ("Lord.", 901.0)), 800.0, None)  # fmt: skip
+    assert not lone_courtesy([], None, None)
+
+
+async def test_lone_amen_after_a_long_pause_never_reaches_screen_or_translation():
+    """TEST FIXTURES (ScriptedAsr, synthetic audio). The pastor's words, then 10 s later a lone "Amen." (the 2026-12-06
+    communion-music pattern): every word of his sentence and his own "Amen." are handed on; the lone one is not."""
+    from tests.unit.test_streaming import run as run_stream  # noqa: PLC0415
+
+    script = [*make_script("We thank you in Jesus name we pray. Amen."), ("Amen.", 14.0, 14.4)]
+    audio = speech_like_audio(script, 17.0)
+    t, _asr, deltas, segs = await run_stream(script, audio)
+    said = [w.text for s in segs for w in s.words]
+    assert said == ["We", "thank", "you", "in", "Jesus", "name", "we", "pray.", "Amen."]
+    assert [w.text for d in deltas for w in d.committed] == said
+    assert t.stats.captions_removed == 1
+
+
+def test_stacked_song_loop_is_held_back_but_fast_real_speech_is_not():
+    """Live 2026-12-06 pattern: "Holy. You will always be." written 60 times at the same moment (128.9 s)."""
+    from churchtranslate.asr.streaming import piled_repeats  # noqa: PLC0415
+
+    sung = _tw_abs(("Holy.", 122.2), ("You", 122.9), ("will", 123.2), ("always", 123.5), ("be.", 123.9))
+    pile = _tw_abs(*[(t, 128.9) for t in ["Holy.", "You", "will", "always", "be."] * 6])
+    held = piled_repeats(pile, sung)
+    assert len(held) >= 20 and min(held) >= 5  # the first words of the pile still show, the copies do not
+    # the fastest real speech (6 words/s), even repeating itself, is never held back
+    fast = _tw_abs(
+        *[
+            (t, 200 + i / 6)
+            for i, t in enumerate(["no", "no", "no", "I", "said", "no", "no", "no", "not", "that", "one", "no"])
+        ]
+    )
+    assert piled_repeats(fast, []) == set()
+    # many words at one moment that are NOT repeats (a timestamp glitch on new words) stay
+    new = _tw_abs(
+        *[(t, 300.0) for t in ["and", "the", "sound", "of", "a", "trumpet", "and", "the", "voice", "of", "words", "so"]]
+    )
+    assert piled_repeats(new, []) == set()

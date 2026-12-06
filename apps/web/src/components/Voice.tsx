@@ -30,7 +30,7 @@ export function VoiceCard({ goSettings, english = false }: { goSettings: () => v
       actions={
         sp?.state === "ready" ? (
           <Badge tone={sp.paused ? "warn" : sp.muted ? "warn" : "ok"}>
-            {sp.paused ? "Paused" : sp.muted ? "Muted" : "On"}
+            {sp.paused ? "Paused" : sp.muted ? "Muted (screen and phones)" : "On"}
           </Badge>
         ) : sp?.state === "error" ? (
           <Badge tone="danger">Problem</Badge>
@@ -81,8 +81,13 @@ export function VoiceCard({ goSettings, english = false }: { goSettings: () => v
                 Unmute
               </Button>
             ) : (
-              <Button size="sm" icon={<VolumeX size={13} />} onClick={() => control("mute")}>
-                Mute
+              <Button
+                size="sm"
+                icon={<VolumeX size={13} />}
+                onClick={() => control("mute")}
+                title="Silent on this computer, the sound system and phones; new lines stay off this screen too. Translation keeps going and is saved (Sessions)."
+              >
+                Mute all
               </Button>
             )}
             {sp.listen_here ? (
@@ -132,8 +137,8 @@ export function VoiceCard({ goSettings, english = false }: { goSettings: () => v
           </div>
           <p className="text-[11px] text-faint leading-relaxed">
             Pause stops mid-sentence; Resume repeats that sentence from the start. Mute keeps the subtitles
-            moving. Nothing is skipped. This computer stays silent at every Start session; Hear on this computer
-            plays it here too (from the next sentence).
+            moving. Nothing is skipped. This computer stays silent at every Start session; Hear on this
+            computer plays it here too (from the next sentence).
           </p>
         </div>
       )}

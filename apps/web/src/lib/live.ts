@@ -55,6 +55,8 @@ export interface LiveState {
   notices: Notice[];
   deviceEpoch: number; // bumps when the device list changes
   autoEpoch: number; // bumps when the automatic input changed the device or channels (settings changed)
+  stalled: { device: string } | null; // live session: no sound arriving from the input (2026-12-06)
+  song: boolean; // song hint, suggest only: the sound classifier hears singing/music (nothing is muted)
 }
 
 export const initialLive: LiveState = {
@@ -79,6 +81,8 @@ export const initialLive: LiveState = {
   notices: [],
   deviceEpoch: 0,
   autoEpoch: 0,
+  stalled: null,
+  song: false,
 };
 
 export type LiveEvent =
@@ -161,6 +165,31 @@ export function liveReducer(state: LiveState, ev: LiveEvent): LiveState {
           body: d.device?.name,
         }),
       };
+    case "audio.stalled":
+      return {
+        ...state,
+        stalled: { device: d.device },
+        notices: notice(state, {
+          kind: "error",
+          title: "No sound is arriving",
+          body: `Nothing has come from ${d.device} for ${Math.round(d.since_s)} s. The pastor is not being heard or translated. Check the mixer's USB cable and power.`,
+        }),
+      };
+    case "audio.resumed":
+      return {
+        ...state,
+        stalled: null,
+        notices: notice(state, {
+          kind: d.lost_s >= 1 ? "warn" : "info",
+          title: "Sound is back",
+          body:
+            d.lost_s >= 1
+              ? `${Math.round(d.lost_s)} s of sound never arrived; that part was not translated (kept in Problems).`
+              : `After ${Math.round(d.stalled_s)} s; nothing was lost.`,
+        }),
+      };
+    case "music.state":
+      return { ...state, song: !!d.song };
     case "audio.channel_hint":
       return {
         ...state,
@@ -242,6 +271,7 @@ export function liveReducer(state: LiveState, ev: LiveEvent): LiveState {
     case "translation.segment": {
       const t = d as ThoughtTranslation;
       const i = state.translations.findIndex((x) => x.thought_id === t.thought_id);
+      if (i < 0 && state.speech?.muted) return state; // Mute all: new lines stay off this screen (saved; Sessions page)
       const translations =
         i >= 0
           ? state.translations.map((x, j) => (j === i ? t : x)) // pending -> translated/failed, in place
@@ -249,11 +279,14 @@ export function liveReducer(state: LiveState, ev: LiveEvent): LiveState {
       return { ...state, translations };
     }
     case "session.stopped":
-      return { ...state, session: null, provisional: [], pending: [] };
+      return { ...state, session: null, provisional: [], pending: [], stalled: null, song: false };
     case "transcript.delta":
+      // Mute all (owner 2026-12-06): while muted nothing new shows here; the app still hears, translates and saves it
+      if (state.speech?.muted) return { ...state, pending: [], provisional: [] };
       return { ...state, pending: [...state.pending, ...d.committed], provisional: d.provisional };
     case "transcript.segment": {
       const seg = d as Segment;
+      if (state.speech?.muted) return state;
       if (state.segments.some((s) => s.segment_id === seg.segment_id)) return state; // idempotent
       return {
         ...state,

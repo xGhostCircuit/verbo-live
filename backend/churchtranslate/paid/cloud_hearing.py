@@ -43,6 +43,12 @@ VOICE_RMS = 0.01  # the loudest a "voice" threshold gets (-40 dBFS); quieter fee
 # long waits. Now voice = 10 dB over the room's quiet level (15th percentile of the last 10 s), capped at VOICE_RMS.
 # On that sermon recording pieces cut at the cap fell from 92 % to 2 % (median 8.0 s -> 3.2 s).
 VOICE_OVER_QUIET = 3.16  # +10 dB
+# Live 2026-11-29 (EN -> RU, a boosted mixer): the room between sentences was at -40..-47 dBFS, above the -40 line, so
+# half of the pauses were missed and 40 of 202 replayed pieces were cut at the 8 s cap mid-word: "God's | Fatherless"
+# for "godless". With `noisy_room` the line may rise to VOICE_RMS_NOISY (-30 dBFS), but never above 13 dB under the loud
+# parts: a quiet speaker keeps the old line. Same audio: cut at the cap 40 -> 0, and "godless" was heard.
+VOICE_RMS_NOISY = 0.0316
+VOICE_UNDER_LOUD = 0.224  # -13 dB
 VOICE_RMS_MIN = 0.0015  # -56 dBFS: below this nothing counts as voice (an idle input's hiss)
 LEVEL_HISTORY = 100  # 100 ms blocks of feed (10 s)
 # Russian → English (live 2026-11-22, partner church): 14 % of pieces ran over 6 s (3 % hit the 8 s cap) where the pastor
@@ -84,12 +90,13 @@ class CloudHearing:
                  on_text: Callable[[float, float, str], Awaitable[None]], usage: Usage,
                  limit_usd: Callable[[], float], on_state: Callable[[str], Awaitable[None]],
                  log_path: Path | None = None, connect: Connect = _default_connect, url: str = URL,
-                 max_turn_s: float = MAX_TURN_S, long_piece_s: float | None = None,
+                 max_turn_s: float = MAX_TURN_S, long_piece_s: float | None = None, noisy_room: bool = False,
                  on_gap: Callable[[float, float], Awaitable[None]] | None = None) -> None:  # fmt: skip
         self._key, self.language, self.keywords, self.clock = key, language, _clean(keywords), clock
         self.on_text, self.usage, self.limit_usd, self.on_state = on_text, usage, limit_usd, on_state
         self.log_path, self._connect, self.url, self.max_turn_s = log_path, connect, url, max_turn_s
         self.long_piece_s, self.on_gap = long_piece_s, on_gap  # on_gap: a piece that never came back (start, end)
+        self.noisy_room = noisy_room
         self.status = VoiceStatus()
         self._rs = soxr.ResampleStream(IN_RATE, RATE, 1, dtype="float32")
         self._pending = np.zeros(0, np.int16)
@@ -159,8 +166,16 @@ class CloudHearing:
         """Sound above this is the pastor speaking: 10 dB over the room's quiet parts, at most the old fixed line."""
         if len(self._levels) < 10:
             return VOICE_RMS
-        quiet = float(np.percentile(np.fromiter(self._levels, float), 15))
-        return min(VOICE_RMS, max(VOICE_RMS_MIN, quiet * VOICE_OVER_QUIET))
+        levels = np.fromiter(self._levels, float)
+        quiet = float(np.percentile(levels, 15))
+        top = VOICE_RMS
+        if self.noisy_room:
+            top = min(VOICE_RMS_NOISY, max(VOICE_RMS, float(np.percentile(levels, 90)) * VOICE_UNDER_LOUD))
+        return min(top, max(VOICE_RMS_MIN, quiet * VOICE_OVER_QUIET))
+
+    def quiet_for(self, now: float) -> float:
+        """Seconds since the speaker was last heard, 0 while a piece is still being written back."""
+        return 0.0 if self._pieces else max(0.0, now - self._last_voice)
 
     async def stop(self) -> None:
         """End of the service: the last piece is sent and written back (<= 10 s), then everything closes."""

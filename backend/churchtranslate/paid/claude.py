@@ -17,6 +17,7 @@ from typing import Any
 
 import anthropic
 
+from churchtranslate.paid.second_hearing import marked
 from churchtranslate.paid.usage import Usage
 from churchtranslate.translation.prompt import SYSTEM_RULES
 from churchtranslate.translation.providers import Completion, TranslatorError
@@ -26,6 +27,23 @@ MODEL = "claude-haiku-5-5"  # fast and cheap; measured 0.9 s median per sentence
 ONLY_TRANSLATION = (
     '\n\nAnswer with the translation only, in the JSON field "translation". Never add notes, explanations, '
     "questions or comments about the source, even when it is unclear: translate the words as they stand."
+)
+# English → Russian only (live 2026-11-29, wrong meanings spoken), paid translators only: the local model is unchanged.
+EN_RU_RULES = (
+    "\n\n- The CURRENT segment may begin or end in the middle of a sentence. Continue the previous Russian. Translate "
+    "only the words that are there: never invent an ending, and never turn a clause that continues the previous "
+    'segment into a command, a question or a new statement ("so that you would | walk in love" -> «ходили в любви», '
+    "not «Ходите в любви»).\n"
+    '- When the speaker prays, "you" said to God is «Ты, Тебя, Твой», never «вы»: '
+    '"would you help us" -> «помоги нам». Keep who does what: '
+    '"Lord, we love you" -> «Господь, мы любим Тебя».\n'
+    "- Never add words of a Bible verse that the speaker did not say, even if you know how the verse continues."
+)
+CHOOSE_RULE = (
+    "\n\n{A / B} in the CURRENT segment marks words that two recognizers heard differently. Choose the one the pastor "
+    'must have said, from the sense of the whole sentence and the previous segments ("he bought a {Lord / Ford} and '
+    'drove home" is a car). First write the English you chose in the JSON field "english" (no braces), then '
+    "translate exactly that. Never write braces or both versions."
 )
 # Live 2026-11-22 (partner church, Romans 12:1 read aloud): Claude answered with NO text twice in a row (stop reason
 # max_tokens) and the voice switched to the local AI. With a verse in the prompt Haiku thinks first (adaptive thinking,
@@ -40,10 +58,29 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
+# With {A / B} marks (second_hearing.py) the answer first says which English it takes. Asked for the translation alone,
+# Haiku copied the braces into the Russian in 10 of 10 tries. Only "translation" is ever spoken.
+CHOOSING_SCHEMA = {
+    "type": "object",
+    "properties": {"english": {"type": "string"}, "translation": {"type": "string"}},
+    "required": ["english", "translation"],
+    "additionalProperties": False,
+}
+
+
+def schema_for(system: str, chat: list[dict[str, str]]) -> dict[str, Any]:
+    if system == SYSTEM_RULES and chat and marked(chat[-1]["content"].rsplit("CURRENT segment", 1)[-1]):
+        return CHOOSING_SCHEMA
+    return SCHEMA
+
 
 def is_translation(system: str) -> bool:
     """A translation request (JSON answer) — not the meaning review, which keeps its own format."""
     return system in (SYSTEM_RULES, SYSTEM_RULES_RU_EN)
+
+
+def extra_rules(system: str) -> str:
+    return (EN_RU_RULES if system == SYSTEM_RULES else "") + ONLY_TRANSLATION
 
 
 class ClaudeTranslator:
@@ -77,8 +114,11 @@ class ClaudeTranslator:
         cap = max(256, max_tokens * 2)
         if translating:
             cap = max(cap, TRANSLATION_MIN_TOKENS)
-            system += ONLY_TRANSLATION
-            kw["output_config"] = {"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}}
+            schema = schema_for(system, chat)
+            if schema is CHOOSING_SCHEMA:  # only here: as a general rule it put braces into ordinary sentences
+                chat[-1] = {**chat[-1], "content": chat[-1]["content"] + CHOOSE_RULE}
+            system += extra_rules(system)
+            kw["output_config"] = {"effort": "low", "format": {"type": "json_schema", "schema": schema}}
         t0 = time.perf_counter()
         try:
             r = await self._client.messages.create(

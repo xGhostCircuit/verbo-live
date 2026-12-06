@@ -8,6 +8,8 @@ the recording and the channel finder still see the original sound.
 
 from __future__ import annotations
 
+from collections import deque
+
 import numpy as np
 
 RATE = 16_000
@@ -96,6 +98,67 @@ class AutoGain:
             y = b * float(10 ** (self.gain_db / 20))
             out[s : s + self.block] = np.tanh(y * 1.1) / np.tanh(1.1) if float(np.max(np.abs(y))) > 0.9 else y
         return out
+
+
+class QuietBoost:
+    """Raises a VERY quiet feed so the recognizers can hear it (owner 2026-11-19, Grace recording Untitled3: the
+    pastor at about -55 dBFS at his loudest, ~40 dB below a normal feed; the local recognizer took it all for silence
+    and OpenAI misheard it and left 8-24 s gaps). AutoGain cannot help there: it reacts only above the speech gate.
+
+    Engages only when, over the last WINDOW_S, the loud parts (95th percentile of 100 ms levels) are below
+    ENGAGE_DBFS AND rise at least SPEECH_RANGE_DB above the quiet parts (10th percentile): speech with pauses, not a
+    steady hiss, so an empty room's noise is not turned into invented words. A normal feed is passed through
+    unchanged (the very same array), so English -> Russian results do not change."""
+
+    BLOCK = 1600  # 100 ms at 16 kHz
+    WINDOW = 80  # 8 s of blocks
+    MIN_BLOCKS = 10  # 1 s heard before the first decision
+    ENGAGE_DBFS = -40.0
+    SPEECH_RANGE_DB = 15.0
+    TARGET_DBFS = -15.0  # the loud parts are brought to about here
+    MAX_DB = 45.0
+    UP_DB, DOWN_DB = 3.0, 3.0  # per 100 ms block
+
+    def __init__(self) -> None:
+        self.levels: deque[float] = deque(maxlen=self.WINDOW)
+        self.gain_db = 0.0
+        self._part = 0.0  # level energy of the block being filled
+        self._n = 0
+
+    def _want(self) -> float:
+        if len(self.levels) < self.MIN_BLOCKS:
+            return 0.0
+        lv = np.array(self.levels)
+        p95, p10 = float(np.percentile(lv, 95)), float(np.percentile(lv, 10))
+        if p95 >= self.ENGAGE_DBFS or p95 - p10 < self.SPEECH_RANGE_DB or p95 < -90.0:
+            return 0.0
+        return float(np.clip(self.TARGET_DBFS - p95, 0.0, self.MAX_DB))
+
+    def process(self, x: np.ndarray) -> np.ndarray:
+        if len(x) == 0:
+            return x
+        before = self.gain_db
+        # measure (100 ms blocks, carried across calls)
+        sq = x.astype(np.float64) ** 2
+        i = 0
+        while i < len(sq):
+            take = min(self.BLOCK - self._n, len(sq) - i)
+            self._part += float(sq[i : i + take].sum())
+            self._n += take
+            i += take
+            if self._n == self.BLOCK:
+                rms = (self._part / self.BLOCK) ** 0.5
+                self.levels.append(20 * np.log10(rms) if rms > 1e-9 else -120.0)
+                self._part, self._n = 0.0, 0
+                want = self._want()
+                self.gain_db += float(np.clip(want - self.gain_db, -self.DOWN_DB, self.UP_DB))
+        if before == 0.0 and self.gain_db == 0.0:
+            return x  # a normal feed: untouched
+        g = np.linspace(10 ** (before / 20), 10 ** (self.gain_db / 20), len(x), dtype=np.float32)
+        y = x.astype(np.float32) * g
+        if float(np.max(np.abs(y))) > 0.9:
+            y = (np.tanh(y * 1.1) / np.tanh(1.1)).astype(np.float32)
+        return y
 
 
 class SpeechCleanup:

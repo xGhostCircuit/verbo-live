@@ -25,6 +25,7 @@ from churchtranslate.contracts import ThoughtTranslation, TranslationStatus
 from churchtranslate.paid.claude import ClaudeTranslator
 from churchtranslate.paid.cloud_hearing import LONG_PIECE_S, CloudHearing
 from churchtranslate.paid.openai_text import OpenAiTextTranslator
+from churchtranslate.paid.second_hearing import second_hearing
 from churchtranslate.paid.usage import Usage
 from churchtranslate.paths import data_dir
 from churchtranslate.translation.providers import Completion
@@ -54,6 +55,13 @@ SENTENCE_END = re.compile(r"[.?!…][\"'”’»)\]]*$")
 # mostly whole and caps the wait at about 4-5 s.
 WHOLE_SENTENCE_MAX_S = 7.0  # never wait longer than this for a sentence end
 COMMA_AFTER_S = 4.0  # no sentence end yet after this long: send up to the last comma
+# English → Russian (live 2026-11-29): pieces went to Claude one by one, 54 % of them not ending a sentence: "so much of
+# God | that we may miss" was spoken as "so that we do NOT miss Him", prayer clauses became commands. Now joined like
+# Russian. Replayed (10 min of that sermon): whole sentences 46 -> 77 %, wait for the piece 4.7 -> 5.2 s on average,
+# 8.0 -> 7.8 s at p90. An unfinished sentence goes once he has been silent for IDLE_FLUSH_S.
+EN_SENTENCE_MAX_S = 5.5
+EN_COMMA_AFTER_S = 3.5
+IDLE_FLUSH_S = 1.6
 _INNER_END = re.compile(r"[.?!…][\"'”’»)\]]*(?=\s)")
 _INNER_COMMA = re.compile(r"[,;:—](?=\s)")
 # Live 2026-11-22 (11:29:12): «там видно, | что это человек…» was cut at the comma; Claude ended the first part "you
@@ -79,26 +87,29 @@ CLAUDE_FAILS_TO_REST = 2
 CLAUDE_REST_S = 30.0
 
 
-def split_joined(parts: list[tuple[float, float, str]]) -> tuple[tuple[float, float, str] | None,
+def split_joined(parts: list[tuple[float, float, str]], max_s: float | None = None,
+                 comma_after_s: float | None = None) -> tuple[tuple[float, float, str] | None,
                                                                  list[tuple[float, float, str]]]:  # fmt: skip
     """Russian → English: what of the joined pieces is ready to translate, and what waits for its sentence end.
     Ready = up to the last sentence end (also inside a piece); after COMMA_AFTER_S up to the last comma; after
     WHOLE_SENTENCE_MAX_S everything. A cut inside a piece gets its time by the share of characters."""
     if not parts:
         return None, []
+    max_s = WHOLE_SENTENCE_MAX_S if max_s is None else max_s
+    comma_after_s = COMMA_AFTER_S if comma_after_s is None else comma_after_s
     start, end = parts[0][0], parts[-1][1]
     text = " ".join(p[2] for p in parts)
     if SENTENCE_END.search(text):
         return (start, end, text), []
     cut = None
-    for rx, after in ((_INNER_END, 0.0), (_INNER_COMMA, COMMA_AFTER_S)):
+    for rx, after in ((_INNER_END, 0.0), (_INNER_COMMA, comma_after_s)):
         if end - start >= after:
             found = [m.end() for m in rx.finditer(text) if rx is _INNER_END or not _NO_CUT_BEFORE.match(text, m.end())]
             if found:
                 cut = found[-1]
                 break
     if cut is None:
-        return ((start, end, text), []) if end - start >= WHOLE_SENTENCE_MAX_S else (None, parts)
+        return ((start, end, text), []) if end - start >= max_s else (None, parts)
     # time of the cut: inside the piece it falls in, by the share of characters
     pos = 0
     for i, (s0, e0, t0) in enumerate(parts):
@@ -218,6 +229,7 @@ class CloudChain:
         else:
             self.service = TranslationService(self.translator, tcfg, self._emit, bible=getattr(local, "bible", None),
                                               review=False)  # fmt: skip
+        self._last_piece: tuple[str, float, float] = ("", 0.0, 0.0)
         self._joined: list[tuple[float, float, str]] = []  # Russian pieces waiting for the end of their sentence
         self._held_once: float | None = None  # start of the sentence held for the rest of its Bible verse
         self._hold_task: asyncio.Task[None] | None = None
@@ -229,6 +241,9 @@ class CloudChain:
         hk: dict[str, Any] = {"on_gap": self._gap}
         if self.direction == "ru-en":
             hk["long_piece_s"] = LONG_PIECE_S  # shorter pieces: sentence ends reach the voice sooner
+        else:  # live 2026-11-29: cut at real pauses, also in a noisy room, instead of mid-word at the 8 s cap
+            hk["long_piece_s"], hk["noisy_room"] = LONG_PIECE_S, True
+            self.service.second_hearing = self._second_hearing
         hk.update(hearing_kwargs or {})
         self.hearing = CloudHearing(openai_key, lang, church_keywords(self.direction), sm._audio_now, self._heard,  # noqa: SLF001
                                     usage,
@@ -337,6 +352,8 @@ class CloudChain:
         «Когда прощены нам грехи» was lost — later pieces had moved the hand-over point past it, so neither voice said
         it. The local translations of that stretch are spoken (some words may be said twice, none lost)."""
         log.warning("Precision lost a piece of hearing (%.1f-%.1f s); the local voice says it", start_s, end_s)
+        if self.direction != "ru-en":
+            await self._submit_joined()  # a sentence is never joined across the hole
         self.holes.append((start_s, end_s))
         del self.holes[:-20]
         if not self.live:
@@ -376,7 +393,12 @@ class CloudChain:
         if self.sm.session is None or (self.closing and self.hearing_state == "stopped"):
             return
         if self.direction != "ru-en":
-            await self._submit(start_s, end_s, text)
+            self._joined.append((start_s, end_s, text))
+            ready, self._joined = split_joined(self._joined, EN_SENTENCE_MAX_S, EN_COMMA_AFTER_S)
+            if ready is not None:
+                await self._submit(*ready)
+            if self._joined and (self._hold_task is None or self._hold_task.done()):
+                self._hold_task = asyncio.create_task(self._release_when_silent(), name="precision-idle")
             return
         # Russian → English: whole sentences only (owner: continuous English voice, whole sentences, delay OK)
         self._joined.append((start_s, end_s, text))
@@ -389,6 +411,23 @@ class CloudChain:
             self._hold_task = asyncio.create_task(self._release_held(ready[0]), name="precision-verse-hold")
             return
         await self._submit(*ready)
+
+    async def _release_when_silent(self) -> None:
+        """English → Russian: he stopped inside a sentence. What was heard goes to the voice, it never waits for him."""
+        while self._joined and not self.closing:
+            await asyncio.sleep(0.2)
+            if self.hearing.quiet_for(self.sm._audio_now()) >= IDLE_FLUSH_S:  # noqa: SLF001
+                await self._submit_joined()
+
+    def _second_hearing(self, t: ThoughtTranslation) -> str | None:
+        """What the free local recognizer heard for the same stretch, if it differs (paid AI only: nothing local)."""
+        tr = getattr(self.sm, "transcriber", None)
+        if tr is None:
+            return None
+        words = [(w.text, w.start, w.end) for w in [*tr.stab.committed[-150:], *tr.stab.provisional]]
+        before, self._last_piece = self._last_piece, (t.en_text, t.start_s, t.end_s)
+        near = before if 0 <= t.start_s - before[2] < 3.0 else ("", 0.0, 0.0)  # not the piece before: aligned alone
+        return second_hearing(t.en_text, t.start_s, t.end_s, words, near[:2])
 
     async def _submit_joined(self) -> None:
         if self._joined:

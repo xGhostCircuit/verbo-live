@@ -32,6 +32,7 @@ Translate the CURRENT segment completely and faithfully:
 - Pronouns referring to people stay lowercase, even next to God's name: "and he was not, for the Lord took him" (Enoch) -> «и не стало его, потому что Господь взял его».
 - When the pastor quotes what someone would say, start the quotation with the words he quotes; never add «Что» at its start unless he says "what": "you would say, well, we worship God" -> «вы бы сказали: «Ну, мы поклоняемся Богу»».
 - Intentional repetition for emphasis must be kept. Accidental stutters from speech recognition (e.g. "the the", "I could I could") may be translated once.
+- Hesitation is not content: never write «э-э», «эм», «мм». Leave out "you know", "I mean", "like", "kind of" and "so" only when they are filler; keep them when they carry meaning ("do you know why?" -> «знаете, почему?», "like a lamb" -> «как агнец»).
 - The speech-recognition text may lack punctuation; punctuate the Russian naturally.
 
 Output ONLY the Russian translation of the CURRENT segment. No quotes, no notes, no English."""
@@ -104,12 +105,23 @@ def glossary_block(terms: list[GlossaryEntry]) -> str:
     return "Glossary:\n" + "\n".join(lines)
 
 
+# Hesitation sounds (owner 2026-12-06: "can we not translate things like um"): removed from the text the translator
+# gets, never from the saved English source (rule 1). Real words are never matched ("Ah, Lord God" stays).
+_HESITATION = re.compile(r"(?<![\w'’-])(?:u+h+m*|u+m+|e+r+m*|h+m+|m{2,})(?![\w'’-])[,.…]*\s*", re.I)
+
+
+def without_hesitation(text: str) -> str:
+    out = re.sub(r"\s{2,}", " ", _HESITATION.sub("", text)).strip()
+    return out or text  # a piece that is only "um" stays as it is (nothing else to translate)
+
+
 def build_messages(
     current_en: str,
     history: list[tuple[str, str]],
     glossary: list[GlossaryEntry] | None = None,
     topic: str | None = None,
     scripture: str = "",
+    heard_too: str | None = None,
 ) -> list[dict[str, str]]:
     """history: recent (english, russian) pairs, oldest first. Context only — not to be re-translated."""
     glossary = active_glossary() if glossary is None else glossary
@@ -125,7 +137,7 @@ def build_messages(
         parts.append(g)
     if scripture:
         parts.append(scripture)
-    parts.append(f"CURRENT segment to translate:\n{current_en}")
+    parts.append(f"CURRENT segment to translate:\n{without_hesitation(heard_too or current_en)}")
     return [{"role": "system", "content": SYSTEM_RULES}, {"role": "user", "content": "\n\n".join(parts)}]
 
 

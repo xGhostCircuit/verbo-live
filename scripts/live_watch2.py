@@ -10,6 +10,7 @@ Read-only towards the app.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -23,6 +24,7 @@ import numpy as np
 import sounddevice as sd
 
 APP = Path.home() / "Library/Application Support/ChurchTranslate Pro"
+GAIN = 10 ** (float(os.environ.get("WATCH_GAIN_DB", "0")) / 20)  # same boost as the app gives this input
 OUT = Path(sys.argv[1])
 alerts = open(OUT / "alerts2.log", "a", buffering=1)
 room = {"range": 99.0, "db": -120.0}
@@ -39,7 +41,7 @@ def alert(msg: str) -> None:
 
 
 def dynamics() -> None:
-    idx = next(i for i, d in enumerate(sd.query_devices()) if "Scarlett" in d["name"] and d["max_input_channels"] > 0)
+    idx = next(i for i, d in enumerate(sd.query_devices()) if os.environ.get("WATCH_DEVICE", "Scarlett") in d["name"] and d["max_input_channels"] > 0)
     ch = sd.query_devices(idx)["max_input_channels"]
     lv: deque[float] = deque(maxlen=80)  # 8 s of 100 ms
     out = open(OUT / "dynamics.csv", "a", buffering=1)
@@ -51,7 +53,7 @@ def dynamics() -> None:
     with sd.InputStream(device=idx, channels=ch, samplerate=48000, dtype="float32", blocksize=4800) as s:
         while True:
             x, _ = s.read(4800)
-            m = x[:, 0]
+            m = x[:, 0] * GAIN
             r = float(np.sqrt((m**2).mean()))
             lv.append(20 * np.log10(r + 1e-9))
             clip_n += int((np.abs(m) > 0.98).sum())

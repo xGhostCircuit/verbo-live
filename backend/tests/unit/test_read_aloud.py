@@ -143,3 +143,83 @@ def test_everyday_spelling_of_james_is_found_but_not_the_name_alone():
     ]
     assert find_references_ru("Яков возвращает нас к тому, с чего начал свое послание.") == []
     assert find_references_ru("Яков 12 лет работал") == []
+
+
+async def test_english_to_russian_finds_verses_of_an_announced_chapter_read_without_numbers():
+    """Live 2026-12-06 (real words from the service): "1 Corinthians 11" announced without a verse, a minute later
+    verses 28-32 read (NKJV wording) without numbers -> the Synodal text of exactly those verses is used."""
+    from churchtranslate.translation.service import ThoughtGrouper, TranslationService  # noqa: PLC0415
+
+    out = []
+
+    async def emit(t):
+        if t.status != TranslationStatus.PENDING:
+            out.append(t)
+
+    fake = FakeTranslator()
+    svc = TranslationService(fake, TranslationSettings(), emit)
+    svc.start()
+    g = ThoughtGrouper("s", TranslationSettings(min_words=1, max_sentences=1))
+    spoken = ["I'm going to read a portion of Scripture from 1 Corinthians 11 where Paul was speaking to the church.",
+              "He was correcting them about how they came to the table.", "Some came hungry.", "Some came drunk.",
+              "And he told them to wait for one another.",
+              "But let a man examine himself. let him eat of the bread and drink of the cup for he who eats and drinks "
+              "in an unworthy manner eats and drinks judgment to himself not discerning the Lord's body. and for this "
+              "reason many are weak and sick among you and many sleep. For if we would judge ourselves we would not be "
+              "judged. But when we are judged, we are chastened by the Lord. that we may not be condemned with the "
+              "world.",
+              "So we're going to gather together this morning to take up the elements.",
+              "If we would judge ourselves honestly, we would come to the table humbly.",
+              "Paul tells the church that when they come together to eat they must wait for one another."]  # fmt: skip
+    for i, text in enumerate(spoken):
+        for t in g.add(seg(i * 10, text)):
+            await svc.submit(t)
+    await svc.drain()
+    reading = next(t for t in out if "examine himself" in t.en_text)
+    labels = {s.syn_ref for s in reading.scripture if s.read_aloud}
+    assert sorted(x.split(":")[-1] for x in labels) == ["28", "29", "30", "31", "32"]  # exactly what he read
+    v28 = SynodalBible().verse("1CO", 11, 28).text  # type: ignore[union-attr]
+    prompt = next(m for m in fake.calls if "examine himself" in m[-1]["content"])[-1]["content"]
+    assert "READING ALOUD" in prompt and v28 in prompt
+    for t in out:  # his own words around it are not taken for Scripture
+        if "examine" not in t.en_text and "1 Corinthians" not in t.en_text:
+            assert not any(s.read_aloud for s in t.scripture), t.en_text
+
+
+async def test_half_a_verse_in_its_own_sentence_still_gets_the_synodal_text():
+    """Live 2026-12-06 (Precision hands on one sentence at a time; real words): after verse 24 he read "See that you
+    do not refuse him who speaks." alone -> it scored 0.35 of the whole verse 25 and got no Synodal text."""
+    from churchtranslate.contracts import ThoughtTranslation  # noqa: PLC0415
+    from churchtranslate.translation.service import TranslationService  # noqa: PLC0415
+
+    svc = TranslationService(FakeTranslator(), TranslationSettings(), lambda t: None)
+
+    def scan(i, text):
+        t = ThoughtTranslation(thought_id=f"t{i}", session_id="s", sequence=i, source_segment_ids=[], start_s=i * 7.0,
+                               end_s=i * 7.0 + 5, en_text=text, status=TranslationStatus.PENDING)  # fmt: skip
+        svc._scripture(t)  # noqa: SLF001 - the verse finder alone, no model
+        return {s.syn_ref for s in t.scripture if s.read_aloud}
+
+    scan(0, "This morning we'll be reading Hebrews 12.")
+    assert "Послание к Евреям 12:24" in scan(1, "To Jesus the mediator of the new covenant And to the blood of "
+                                                "sprinkling that speaks better than that of Abel.")  # fmt: skip
+    assert scan(2, "See that you do not refuse him who speaks.") == {"Послание к Евреям 12:25"}
+    assert scan(3, "So we are going to take some time with this.") == set()  # his own words: nothing
+
+
+def test_verse_number_after_another_book_goes_back_to_the_sermon_chapter():
+    """Live 2026-12-06: 40 minutes on, "verse 25" came right after "Galatians 6" (18 verses) and was lost; Hebrews 12
+    was the sermon's chapter (named again and again)."""
+    from churchtranslate.bible.references import ReferenceTracker  # noqa: PLC0415
+
+    sc = ReferenceTracker()
+    for text in ["turn in your Bibles to Hebrews 12", "finish out Hebrews 12", "in Hebrews 12 again",
+                 "Hebrews 11 tells us", "and Galatians 6 says"]:  # fmt: skip
+        sc.scan(text)
+    assert [r.label for r in sc.scan("Notice he says there in verse 25")] == ["Hebrews 12:25"]
+    assert [r.label for r in sc.scan("and Galatians 6, verse 2")] == ["Galatians 6:2"]  # a verse that exists: as said
+    sc2 = ReferenceTracker()
+    sc2.scan("we'll be reading Hebrews 12 verses 18 through 29")
+    sc2.scan("and Galatians 6 says")
+    assert [r.label for r in sc2.scan("in verse 25")] == ["Hebrews 12:25"]  # inside the announced passage
+    assert sc2.scan("in verse 35") == []  # outside it, and not a verse of Galatians 6: nothing invented

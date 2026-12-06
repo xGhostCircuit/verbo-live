@@ -233,3 +233,66 @@ async def test_a_planned_reserve_holds_the_sentence_until_its_time_and_never_lon
     assert 0.35 <= (started.started_at_ms / 1000) - t0 <= 1.5  # held ~0.4 s, then spoken
     assert svc.engine.spoken == ["Первая мысль."]  # type: ignore[attr-defined]
     await svc.close()
+
+
+async def test_stop_now_silences_at_once_and_keeps_every_sentence_saved():
+    """Owner 2026-12-06: "when I press stop session it needs to stop right away". The sentence being spoken is cut,
+    nothing waiting is spoken, nothing that arrives later is spoken; every text stays saved as NOT_SPOKEN (rule 1)."""
+    svc, events = await make(speed=1.0)
+    await svc.submit(thought(0, "Эту длинную фразу оборвут посередине, когда нажмут стоп."))
+    await svc.submit(thought(1, "Эта фраза ждёт в очереди."))
+    await asyncio.sleep(0.3)
+    await svc.stop_now()
+    await svc.submit(thought(2, "Этот перевод пришёл после стопа."))
+    await svc.idle(5)
+    last = {e.sequence: e for e in events}
+    assert [last[i].status for i in range(3)] == [SpeechStatus.NOT_SPOKEN] * 3
+    assert all(last[i].reason == "Session stopped" and last[i].text for i in range(3))
+    assert svc.spoken == 0 and not svc.order
+    svc.start_again()  # the next session speaks again
+    await svc.submit(thought(3, "Новая служба."))
+    await svc.idle(10)
+    assert svc.spoken == 1
+    await svc.close()
+
+
+def test_russian_catch_up_follows_the_queue_and_stays_modest():
+    """Live 2026-12-06: the Russian voice talked 97% of the sermon and sentences waited 4-9 s; catch-up starts from the
+    moment a sentence will START (queue included), up to 1.25x."""
+    from churchtranslate.tts.service import catch_up_rate_ru  # noqa: PLC0415
+
+    s = SpeechSettings(enabled=True, catch_up=True, catch_up_lag_s=3.0)
+    assert catch_up_rate_ru(1.0, 2.0, s) == 1.0  # close to the pastor: natural speed
+    assert catch_up_rate_ru(1.0, 5.5, s) == 1.125  # half-way up the ramp
+    assert catch_up_rate_ru(1.0, 30.0, s) == 1.25  # never faster than 1.25x
+    assert catch_up_rate_ru(1.0, 30.0, s.model_copy(update={"catch_up": False})) == 1.0  # owner's switch respected
+
+
+class RateEngine(ToneEngine):
+    def __init__(self) -> None:
+        super().__init__()
+        self.rates: list[float] = []
+
+    def synthesize(self, text, rate=1.0):
+        self.rates.append(rate)
+        return super().synthesize(text, rate)
+
+
+async def test_russian_voice_speeds_up_for_sentences_waiting_behind_a_long_one():
+    """TEST FIXTURES (ToneEngine, ClockPlayer, no sound). Translations arrive on time (lag 0 when translated), but the
+    third one must wait for two long sentences: before 2026-12-06 it was spoken at 1.0 anyway."""
+    events = []
+
+    async def emit(seg):
+        events.append(seg)
+
+    eng = RateEngine()
+    svc = SpeechService(eng, SpeechSettings(enabled=True, catch_up=True, catch_up_lag_s=3.0), emit, ClockPlayer(0.0))
+    await svc.start()
+    long = "Очень длинное предложение, которое голос будет произносить довольно долго. " * 2
+    for i, text in enumerate([long, long, "Короткое."]):
+        await svc.submit(thought(i, text))
+    await svc.idle()
+    assert eng.rates[0] == 1.0
+    assert eng.rates[2] > 1.0  # ~19 s of speech in front of it
+    await svc.close()

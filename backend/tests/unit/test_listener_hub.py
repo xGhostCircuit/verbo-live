@@ -327,3 +327,39 @@ def test_phone_page_version_changes_when_its_files_change(tmp_path, monkeypatch)
         assert r.headers["cache-control"] == "no-store" and c.get("/version").json()["v"] == v1
         (static / "listen.js").write_text("// v2, a fix")
         assert c.get("/version").json()["v"] != v1
+
+
+async def test_mute_all_holds_phone_voice_and_text_until_unmute():
+    # owner 2026-12-06 (songs): Mute all = phones get no voice and no text; after Unmute they go on with the next one
+    h = ListenerHub()
+    h.session_started("ses_1", "")
+    h.translation(tr(0))
+    await h.speech(seg(0, SpeechStatus.PLAYING), TONE, 48000)
+    on = [False]
+    h.muted = lambda: on[0]
+    on[0] = True
+    n = len(h.buffer)
+    h.translation(tr(1))  # a song line translated while muted
+    muted = seg(1, SpeechStatus.PLAYING)
+    muted.muted = True
+    await h.speech(muted, TONE, 48000)
+    done = seg(1, SpeechStatus.SPOKEN)
+    done.muted = True
+    await h.speech(done, None, 0)
+    await h.speech(
+        seg(
+            0,
+            SpeechStatus.SPOKEN,
+        ),
+        None,
+        0,
+    )  # the sentence before Mute still finishes
+    assert [e["type"] for e in list(h.buffer)[n:]] == ["spoken"]
+    assert h.buffer[-1]["data"] == {"id": "thg_0", "spoken": True}
+    assert "thg_1" not in h.sentences and "thg_1" not in str(h.snapshot())
+    on[0] = False
+    h.unmuted()
+    h.translation(tr(2))
+    await h.speech(seg(2, SpeechStatus.PLAYING), TONE, 48000)
+    assert [e["type"] for e in h.buffer][-2:] == ["sentence", "speak"]
+    assert h.buffer[-1]["data"]["id"] == "thg_2"

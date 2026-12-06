@@ -80,6 +80,22 @@ def catch_up_rate(base: float, lag_s: float | None, settings: SpeechSettings, fa
     return round(rate, 3)
 
 
+# Russian voice (English → Russian, live 2026-12-06): the speed was chosen from how late the sentence was when its
+# translation arrived (~1-2 s), not from the queue in front of it, so it almost never sped up while sentences waited
+# 4-9 s (voice talking 97% of the sermon). Now: from the moment it will START, up to 1.25x over RU_RAMP_S. Replay of
+# that sermon's busiest 8 minutes (catch-up from 3 s): typical 5.7 -> 4.6 s after the pastor's last word,
+# slow 9.6 -> 7.8 s.
+RU_MAX_RATE, RU_RAMP_S = 1.25, 5.0
+
+
+def catch_up_rate_ru(base: float, start_lag_s: float, settings: SpeechSettings) -> float:
+    """Russian voice speed from how far behind the pastor this sentence will START (queue included)."""
+    if not settings.catch_up or start_lag_s <= settings.catch_up_lag_s:
+        return base
+    extra = min(RU_MAX_RATE - 1, (start_lag_s - settings.catch_up_lag_s) / RU_RAMP_S * (RU_MAX_RATE - 1))
+    return round(base * (1 + extra), 3)
+
+
 MIN_CHARS_PER_S, MAX_CHARS_PER_S = 5.0, 25.0  # all good benchmark audio: 7.5-20 chars/s (26 voices, 2026-11-11)
 
 
@@ -157,6 +173,7 @@ class SpeechService:
         self.order: deque[_Item] = deque()  # not yet finished, in speaking order
         self.paused = False
         self.muted = False
+        self.stopped = False  # Stop session pressed (owner 2026-12-06: "stop right away"): nothing more is spoken
         self.current: _Item | None = None
         self.spoken = 0
         self.not_spoken = 0
@@ -218,8 +235,8 @@ class SpeechService:
                                 spoken_text="", voice_id=self.engine.voice_id)  # fmt: skip
             item = _Item(seg=seg, end_s=t.end_s, thought=t)
             self.items[t.thought_id] = item
-            if t.status == TranslationStatus.FAILED or not text:
-                seg.status, seg.reason = SpeechStatus.NOT_SPOKEN, self._no_text
+            if self.stopped or t.status == TranslationStatus.FAILED or not text:
+                seg.status, seg.reason = SpeechStatus.NOT_SPOKEN, "Session stopped" if self.stopped else self._no_text
                 self.not_spoken += 1
                 await self.emit(seg)
                 return
@@ -249,6 +266,23 @@ class SpeechService:
 
     def set_muted(self, muted: bool) -> None:
         self.muted = muted
+
+    async def stop_now(self, reason: str = "Session stopped") -> None:
+        """Stop session: silent at once. Sentences not yet spoken are marked NOT_SPOKEN with the reason (their text
+        stays saved, rule 1); translations that still arrive are not spoken either, until the next session."""
+        self.stopped = True
+        waiting = [i for i in self.order if i is not self.current]
+        self.order = deque(i for i in self.order if i is self.current)
+        self.player.stop()
+        for item in waiting:
+            item.seg.status, item.seg.reason = SpeechStatus.NOT_SPOKEN, reason
+            item.audio = None
+            self.not_spoken += 1
+            await self.emit(item.seg)
+
+    def start_again(self) -> None:
+        """A new session: the voice speaks again (after stop_now)."""
+        self.stopped = False
 
     # ------------------------------------------------------------------ voice thread
     def _base_rate(self, item: _Item) -> float:
@@ -364,8 +398,11 @@ class SpeechService:
             text = item.seg.spoken_text
             base = self._base_rate(item)
             english = self.rate_setting == "english_rate"  # English → Russian: as before
-            lag = self._word_lag(item) - self._planned(item) if english else self._lag(item)
-            rate = catch_up_rate(base, lag, self.s, far=english)
+            if english:  # Russian → English: unchanged
+                lag = self._word_lag(item) - self._planned(item)
+                rate = catch_up_rate(base, lag, self.s, far=True)
+            else:
+                rate = catch_up_rate_ru(base, self._start_lag(item), self.s)
             if english and self._left_to_say(item) < CATCH_UP_MIN_LEFT_S:
                 rate = base  # about to run out of words: speeding up would only make the next pause longer
             plan = None
@@ -413,6 +450,13 @@ class SpeechService:
                 await asyncio.sleep(0.01)  # stale audio; the voice thread is redoing it
                 continue
             seg = item.seg
+            if self.stopped:  # Stop session: the sentence cut off is not started again
+                seg.status, seg.reason = SpeechStatus.NOT_SPOKEN, "Session stopped"
+                self.not_spoken += 1
+                self.order.popleft()
+                item.audio = None
+                await self.emit(seg)
+                continue
             if item.audio is None:
                 seg.status = SpeechStatus.NOT_SPOKEN
                 self.not_spoken += 1

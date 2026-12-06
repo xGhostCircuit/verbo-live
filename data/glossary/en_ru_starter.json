@@ -423,6 +423,13 @@
    "category": "bible_book",
    "notes": "",
    "alternatives": []
+  },
+  {
+   "en": "Amazing Grace",
+   "ru": "«Дивная благодать»",
+   "category": "liturgy",
+   "notes": "Hymn by John Newton (owner 2026-12-06: was «Неоценимая», «Неописуемая» and left in English live).",
+   "alternatives": []
   }
  ]
 }
