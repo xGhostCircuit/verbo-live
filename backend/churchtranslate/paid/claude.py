@@ -45,7 +45,7 @@ CHOOSE_RULE = (
     'drove home" is a car). First write the English you chose in the JSON field "english" (no braces), then '
     "translate exactly that. Never write braces or both versions."
 )
-# Live 2026-11-22 (partner church, Romans 12:1 read aloud): Claude answered with NO text twice in a row (stop reason
+# Live 2026-11-22 (Romans 12:1 read aloud): Claude answered with NO text twice in a row (stop reason
 # max_tokens) and the voice switched to the local AI. With a verse in the prompt Haiku thinks first (adaptive thinking,
 # 640-900 tokens measured on that sentence) and the old cap (2 x the English estimate, there 304) ended the answer
 # inside its thinking. Thinking is kept (turned off it added "(Acts 20:20)" or dropped "Paul says" on verse

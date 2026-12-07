@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import types
 
 import httpx
 import pytest
@@ -54,7 +55,8 @@ def test_listener_off_by_default_then_serves_phones_on_its_own_port(client):
     assert httpx.get(f"http://127.0.0.1:{port}/api/settings", headers=H, timeout=5).status_code == 404
     client.patch("/api/settings", json={"listener": {"enabled": False}}, headers=H)
     assert client.get("/api/listener/status", headers=H).json()["state"] == "off"
-    with pytest.raises(httpx.ConnectError):
+    # Closed: refused at once on macOS/Linux; Windows retries a refused local port for ~2 s, so that is a timeout
+    with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
         httpx.get(f"http://127.0.0.1:{port}/", timeout=2)
 
 
@@ -128,3 +130,34 @@ def test_internet_only_listens_on_this_computer_only(client, monkeypatch):
     assert st["urls"] == [] and st["remote"]["state"] == "not_installed"
     assert client.get("/api/listener/qr.svg?remote=1", headers=H).status_code == 404  # no address yet
     client.patch("/api/settings", json={"remote": {"enabled": False}}, headers=H)
+
+
+def test_windows_listener_takes_its_port_for_exclusive_use(monkeypatch):
+    """Windows: SO_REUSEADDR would let a second program share the phone port, so the listener asks for exclusive use."""
+    import churchtranslate.listener.app as lapp  # noqa: PLC0415
+
+    seen: list[int] = []
+
+    class Sock:
+        def setsockopt(self, _level, opt, _val):
+            seen.append(opt)
+
+        def bind(self, _addr):
+            raise OSError(10013, "An attempt was made to access a socket in a way forbidden by its access permissions")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(lapp, "sys", types.SimpleNamespace(platform="win32"))  # this module only
+    fake_socket = types.SimpleNamespace(socket=lambda *_a: Sock(), AF_INET=socket.AF_INET,
+                                        SOCK_STREAM=socket.SOCK_STREAM, SOL_SOCKET=socket.SOL_SOCKET,
+                                        SO_REUSEADDR=socket.SO_REUSEADDR, SO_EXCLUSIVEADDRUSE=-5)  # fmt: skip
+    monkeypatch.setattr(lapp, "socket", fake_socket)  # this module only
+    from churchtranslate.listener.hub import ListenerHub  # noqa: PLC0415
+
+    srv = lapp.ListenerServer(ListenerHub(), host="127.0.0.1")
+    import asyncio  # noqa: PLC0415
+
+    asyncio.run(srv.start(8780))
+    assert seen == [-5]
+    assert srv.state == "error" and "already in use" in (srv.error or "")

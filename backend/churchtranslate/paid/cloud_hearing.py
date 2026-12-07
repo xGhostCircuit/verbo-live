@@ -38,7 +38,7 @@ PAUSE_S = 0.5  # a pause this long ends a piece of speech
 MIN_TURN_S = 1.5
 MAX_TURN_S = 8.0  # 12 s in the outside test: 14 of 40 Russian pieces hit it and waited long; 8 s recommended
 VOICE_RMS = 0.01  # the loudest a "voice" threshold gets (-40 dBFS); quieter feeds use a level relative to the room
-# Live 2026-11-22 (partner church, B): the pastor came in at about -45 dBFS, under the fixed -40 dB voice line, so no pause
+# Live 2026-11-22 (B): the pastor came in at about -45 dBFS, under the fixed -40 dB voice line, so no pause
 # was ever seen and 26 of 44 pieces were cut at the 8 s cap mid-word ("Систем|ы", "Подвой итог") - half sentences,
 # long waits. Now voice = 10 dB over the room's quiet level (15th percentile of the last 10 s), capped at VOICE_RMS.
 # On that sermon recording pieces cut at the cap fell from 92 % to 2 % (median 8.0 s -> 3.2 s).
@@ -51,7 +51,7 @@ VOICE_RMS_NOISY = 0.0316
 VOICE_UNDER_LOUD = 0.224  # -13 dB
 VOICE_RMS_MIN = 0.0015  # -56 dBFS: below this nothing counts as voice (an idle input's hiss)
 LEVEL_HISTORY = 100  # 100 ms blocks of feed (10 s)
-# Russian → English (live 2026-11-22, partner church): 14 % of pieces ran over 6 s (3 % hit the 8 s cap) where the pastor
+# Russian → English (live 2026-11-22): 14 % of pieces ran over 6 s (3 % hit the 8 s cap) where the pastor
 # spoke without a 0.5 s pause; a sentence end early in such a piece reached the voice up to 6 s late. Once a piece is
 # this long, a 0.3 s pause also ends it (replayed on the church recordings 11:13-11:40: pieces over 6 s 13 % -> 6 %,
 # cut at the cap 4 % -> 1 %). The chain turns it on for Russian; English → Russian keeps 0.5 s.

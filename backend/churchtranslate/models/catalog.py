@@ -24,6 +24,7 @@ class Variant:
     file: str | None = None  # single-file formats (GGUF)
     size_gb: float = 0.0
     verified: bool = False  # actually run and measured on this platform
+    memory_gb: float | None = None  # measured memory on this platform, when it differs from the entry's (Mac) figure
 
 
 @dataclass(frozen=True)
@@ -107,7 +108,10 @@ CATALOG: list[ModelEntry] = [
         memory_gb=6.5,  # measured peak 6.1 GB + margin
         license="Apache-2.0",
         mac=Variant("mlx", "mlx-community/Qwen3.5-9B-4bit", size_gb=6.0, verified=True),
-        windows=Variant("llama_cpp", "unsloth/Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q4_K_M.gguf", 5.7),
+        # Windows: 5.4 GB graphics memory with the 8192-token context (RTX 3070, 2026-12-07)
+        windows=Variant(
+            "llama_cpp", "unsloth/Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q4_K_M.gguf", 5.7, verified=True, memory_gb=5.4
+        ),
         measured={"median_ms": 1455, "p95_ms": 4029, "on": "M2 Max 64 GB"},
         caution="One meaning error and one repetition loop in testing (loops are now detected and retried).",
     ),
@@ -121,7 +125,10 @@ CATALOG: list[ModelEntry] = [
         memory_gb=3,
         license="MIT",
         mac=Variant("mlx_whisper", "mlx-community/whisper-large-v3-turbo", size_gb=1.6, verified=True),
-        windows=Variant("faster_whisper", "mobiuslabsgmbh/faster-whisper-large-v3-turbo", size_gb=1.62),
+        # Windows: float16 on the GPU = 2.2 GB graphics memory (RTX 3070, 2026-12-07)
+        windows=Variant(
+            "faster_whisper", "mobiuslabsgmbh/faster-whisper-large-v3-turbo", size_gb=1.62, verified=True, memory_gb=2.2
+        ),
         measured={"compute_per_audio": 0.83, "commit_lag_p95_s": 1.9, "on": "M2 Max 64 GB"},
     ),
     ModelEntry(
@@ -141,6 +148,12 @@ CATALOG: list[ModelEntry] = [
 
 def platform_key() -> Literal["mac", "windows"]:
     return "windows" if sys.platform == "win32" else "mac"
+
+
+def memory_of(entry: ModelEntry) -> float:
+    """Memory the model needs on THIS platform: the measured platform figure if there is one, else the entry's."""
+    v = variant_for(entry)
+    return v.memory_gb if v and v.memory_gb is not None else entry.memory_gb
 
 
 def variant_for(entry: ModelEntry) -> Variant | None:
@@ -177,7 +190,7 @@ def describe(task: Task, memory_budget_gb: float, recommended_repo: str | None) 
             "variant": asdict(v) if v else None,
             "available_on_this_platform": v is not None,
             "installed": bool(v and is_installed(v)),
-            "fits_this_computer": e.memory_gb <= memory_budget_gb,
+            "fits_this_computer": memory_of(e) <= memory_budget_gb,
             "recommended": bool(v and v.repo == recommended_repo),
         }
         out.append(d)

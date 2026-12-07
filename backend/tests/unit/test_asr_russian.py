@@ -77,6 +77,7 @@ def test_english_only_models_are_refused_for_russian():
     build_provider("faster_whisper", "Systran/faster-whisper-small.en", "en")  # English: still allowed
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="MLX Whisper runs on Apple Silicon only")
 def test_language_reaches_whisper(monkeypatch):
     calls: list[dict] = []
     fake = types.ModuleType("mlx_whisper")

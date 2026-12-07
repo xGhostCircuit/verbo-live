@@ -21,7 +21,7 @@ def make(pdir, pid, kind="glossary", files=None, perms=("glossary.write",), **ex
     d.mkdir(parents=True)
     files = files if files is not None else {"terms.csv": "en,ru\nSunday school,воскресная школа\n"}
     for name, body in files.items():
-        (d / name).write_text(body, "utf-8")
+        (d / name).write_bytes(body.encode())  # exact bytes: write_text would turn \n into \r\n on Windows
     m = {"id": pid, "name": pid.title(), "version": "1.0.0", "kind": kind, "permissions": list(perms),
          "files": {n: hashlib.sha256(b.encode()).hexdigest() for n, b in files.items()}} | extra  # fmt: skip
     (d / "plugin.json").write_text(json.dumps(m), "utf-8")

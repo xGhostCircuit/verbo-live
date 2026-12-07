@@ -52,12 +52,16 @@ for E in $EDITIONS; do
   cp -cR "$B/runtime" "$A/runtime"
   rsync -a --exclude __pycache__ --exclude '._*' "$ROOT/backend/churchtranslate" "$A/backend/"
   cp "$ROOT/backend/pyproject.toml" "$ROOT/backend/ct_boot.py" "$A/backend/"
+  # the app reads <app>/data: Russian Synodal + KJV Bibles, verse numbering, church-word lists (2026-12-07: missing
+  # before, so sessions could not start on an installed copy)
+  mkdir -p "$A/data"
+  rsync -a --exclude '._*' "$ROOT/data/bible" "$ROOT/data/glossary" "$A/data/"
   print -r -- "$RUNTIME_ID" > "$A/runtime_id"
   rsync -a --exclude '._*' "$ROOT/apps/web/dist/" "$A/web/"
   cp "$CF" "$A/bin/cloudflared.exe"
   cp "$ROOT/apps/desktop/src-tauri/icons/icon.ico" "$A/app.ico"
   cp "$P/ChurchTranslate Pro.pyw" "$A/"
-  python3 -c "import json,sys;e=json.load(open(sys.argv[1]));json.dump({k:e[k] for k in ('edition','church_name','defaults','defaults_version') if k in e},open(sys.argv[2],'w'),indent=1)" \
+  python3 -c "import json,sys;e=json.load(open(sys.argv[1]));json.dump({k:e[k] for k in ('edition','update_channel','church_name','defaults','defaults_version') if k in e},open(sys.argv[2],'w'),indent=1)" \
     "$ROOT/editions/$E/edition.json" "$A/edition.json"
   # a private church edition may carry its tunnel token (git-ignored editions/<church>/cloudflare.token; never Free)
   TOK="$D/editions/$E/cloudflare.token"

@@ -1,7 +1,7 @@
 """In-app updates (owner 2026-11-20): every edition shows its version, "Update available vX.Y.Z" and an Update button.
 
 How it works:
-- Each edition has its own channel ("free", or a private church edition's own name), so a church can be held
+- Each edition has its own channel ("free", or a church edition's update_channel id), so a church can be held
   back. A channel's manifest latest-<channel>.json (+ .sig) is published on the public GitHub project; it
   holds no secrets — church keys, tunnel token and Bible are already on the church computer from the first install.
 - The manifest is signed with the owner's Ed25519 key (only on the owner's Mac); this app carries the public key and
@@ -70,8 +70,10 @@ def version_tuple(v: Any) -> tuple[int, ...]:
 
 
 def channel() -> str | None:
+    """The update channel's public name. Church editions carry a meaningless "update_channel" id (2026-12-07: the
+    feed is public, so a church's name must not appear in its file names); older installers use the edition name."""
     e = edition()
-    c = e.get("edition") if e else None
+    c = (e.get("update_channel") or e.get("edition")) if e else None
     return c if isinstance(c, str) and re.fullmatch(r"[a-z0-9-]{1,64}", c) else None
 
 

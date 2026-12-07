@@ -189,6 +189,7 @@ class LlamaServerTranslator:
 
     def __init__(self, repo: str, file: str, *, has_nvidia: bool, timeout_s: float = 60.0) -> None:
         self.repo, self.file, self.has_nvidia, self.timeout_s = repo, file, has_nvidia, timeout_s
+        self.model = repo  # shown in status and the session summary, like the other translators
         self.proc: subprocess.Popen[bytes] | None = None
         self._client: OpenAICompatibleTranslator | None = None
         self._job: Any = None

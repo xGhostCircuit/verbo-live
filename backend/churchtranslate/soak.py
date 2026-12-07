@@ -229,10 +229,10 @@ class Soak:
         cmd = [sys.executable, "-m", "churchtranslate", "serve", "--no-browser", "--port", str(self.op_port)]
         self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
 
-    async def api(self, method: str, path: str, **kw: Any) -> Any:
+    async def api(self, method: str, path: str, timeout: float = 30, **kw: Any) -> Any:
         import httpx  # noqa: PLC0415
 
-        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{self.op_port}", timeout=30,
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{self.op_port}", timeout=timeout,
                                      headers={"x-operator-token": self.token}) as c:  # fmt: skip
             r = await c.request(method, path, **kw)
             r.raise_for_status()
@@ -332,7 +332,10 @@ class Soak:
                              fetch_audio=i == 0) for i in range(self.n_phones)]  # fmt: skip
         tasks = [asyncio.create_task(p.run()) for p in self.phones]
         body = {"name": "Soak test", "source": "file", "file_path": str(self.audio), "realtime": True}
-        sess = await self.api("POST", "/api/session/start", json=body)
+        t0 = time.monotonic()  # loading all models (first start on Windows: ~40 s) — the operator screen waits too
+        sess = await self.api("POST", "/api/session/start", timeout=300, json=body)
+        self.start_s = round(time.monotonic() - t0, 1)
+        print(f"session started in {self.start_s} s", flush=True)
         sid = sess.get("session_id") or (sess.get("session") or {}).get("session_id")
         self.note("session started", session=sid)
         start = time.monotonic()

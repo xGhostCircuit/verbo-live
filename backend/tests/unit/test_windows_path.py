@@ -183,7 +183,7 @@ def test_speech_falls_back_to_the_cpu_when_the_gpu_fails(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "cuda_works", lambda _m: (True, "GPU check passed"))
     p = P.FasterWhisperProvider(str(tmp_path))  # a local folder: no cache lookup
     p.load()
-    assert calls == [("cuda", "float16"), ("cpu", "int8")]
+    assert calls == [("cuda", "float16"), ("cpu", "int8")]  # int8 on the GPU dropped Russian speech
     assert p.device_used == "cpu" and p.beam_size == 1 and "cublas64_12.dll" in p.note
 
     calls.clear()
@@ -206,3 +206,27 @@ def test_doctor_quick_writes_a_report(tmp_path, monkeypatch):
     saved = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert {"versions", "hardware", "nvidia", "audio", "models", "llama_cpp", "summary"} <= set(saved)
     assert saved["versions"]["result"]["python"] and rep["summary"]["ok"] == (not rep["summary"]["failed_checks"])
+
+
+def test_llama_translator_names_its_model_like_the_other_translators():
+    """Live status and session stop read translator.model; without it Stop crashed on Windows (2026-12-07)."""
+    tr = L.LlamaServerTranslator("unsloth/Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q4_K_M.gguf", has_nvidia=True)
+    assert tr.model == "unsloth/Qwen3.5-9B-GGUF"
+
+
+def test_windows_download_includes_the_voices_of_both_directions(monkeypatch):
+    """The Windows installer downloads what the app needs; Russian → English must not lack its English voice."""
+    from churchtranslate.tts.voices_en import default_voice_en  # noqa: PLC0415
+
+    hw = __import__("churchtranslate.hardware.detect", fromlist=["x"]).detect_hardware()
+    monkeypatch.setattr(doctor, "sys", types.SimpleNamespace(platform="win32"))
+    provided = {p for it in doctor.needed_items(hw) for p in it.provides}
+    assert default_voice_en().id in provided
+
+
+def test_windows_installer_carries_the_app_data_and_downloads_the_ai():
+    root = Path(__file__).resolve().parents[3]
+    build = (root / "scripts" / "package" / "build_windows.sh").read_text()
+    assert '"$ROOT/data/bible" "$ROOT/data/glossary" "$A/data/"' in build  # Bibles + church-word lists
+    install = (root / "scripts" / "package" / "windows" / "Install.ps1").read_text()
+    assert "doctor --quick --download" in install

@@ -21,3 +21,14 @@ def data_dir() -> Path:
         p = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "churchtranslate-pro"
     p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def bundled_data(*parts: str) -> Path:
+    """A file the app ships with (Bibles, verse numbering, starter church-word lists).
+
+    Development and installers: <project or app>/data/... . An update package may only hold backend/ and web/
+    (0.2.0 copies refuse anything else), so it carries them as backend/data/... ; that copy wins when present.
+    """
+    backend = Path(__file__).resolve().parents[1]
+    inside = backend.joinpath("data", *parts)
+    return inside if inside.exists() else backend.parent.joinpath("data", *parts)

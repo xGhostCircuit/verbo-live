@@ -135,13 +135,21 @@ def asr(audio_path: Path, provider: str, model: str, seconds: float | None = Non
 
 
 def needed_items(hw: Any) -> list[Any]:
-    """Downloads the recommended setup needs: speech model, translation model (+ llama.cpp engine), default voice."""
+    """Downloads the recommended setup needs: speech model, translation model (+ llama.cpp engine), default voice.
+    Windows (the installer runs this): the default voice of BOTH directions, so Russian → English works too."""
+    from churchtranslate.models.catalog import by_task  # noqa: PLC0415
     from churchtranslate.models.manager import LLAMA_ENGINE, inventory  # noqa: PLC0415
     from churchtranslate.models.recommend import recommend  # noqa: PLC0415
     from churchtranslate.tts.voices import default_voice  # noqa: PLC0415
 
     rec = recommend(hw)
-    want = {rec.asr.id, default_voice().id, LLAMA_ENGINE} | ({rec.translation.id} if rec.translation else set())
+    # nothing fits: the app still runs the smallest translator (slowly, warned), so it must be here too
+    tr = rec.translation or by_task("translation")[-1]
+    want = {rec.asr.id, default_voice().id, LLAMA_ENGINE, tr.id}
+    if sys.platform == "win32":
+        from churchtranslate.tts.voices_en import default_voice_en  # noqa: PLC0415
+
+        want.add(default_voice_en().id)
     return [it for it in inventory() if want & set(it.provides)]
 
 

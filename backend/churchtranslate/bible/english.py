@@ -23,10 +23,10 @@ from pathlib import Path
 
 from churchtranslate.bible.books import BY_EBIBLE
 from churchtranslate.bible.versification import VRS_DIR, parse_vrs, to_synodal
-from churchtranslate.paths import data_dir
+from churchtranslate.paths import bundled_data, data_dir
 
 Verse = tuple[str, int, int]
-KJV_SOURCE = Path(__file__).resolve().parents[3] / "data" / "bible" / "english" / "kjv" / "eng-kjv_vpl.txt"
+KJV_SOURCE = bundled_data("bible", "english", "kjv", "eng-kjv_vpl.txt")
 KJV_SHA256 = "7f46250da578d6256d195475c4c94b3909665fc7712efaf1989a58c38bf3c69e"
 EDITIONS = {
     "esv": {"id": "esv", "name": "English Standard Version (ESV)", "short": "ESV",

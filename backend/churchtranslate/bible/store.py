@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from churchtranslate.bible.books import BY_EBIBLE
-from churchtranslate.paths import data_dir
+from churchtranslate.paths import bundled_data, data_dir
 
-SOURCE = Path(__file__).resolve().parents[3] / "data" / "bible" / "synodal" / "russyn_vpl.txt"
+SOURCE = bundled_data("bible", "synodal", "russyn_vpl.txt")
 SOURCE_SHA256 = "40b3e2c17769439b4743f94c0cf7ec18c02dbc68a6967c5bf096874fbee6a872"
 EDITION = {
     "id": "rus-synodal",

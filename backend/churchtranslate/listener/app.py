@@ -14,6 +14,7 @@ import json
 import os
 import re
 import socket
+import sys
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -31,6 +32,11 @@ HEARTBEAT_S = 10.0
 AUDIO_ID = re.compile(r"^\d{1,6}-[0-9a-f]{8}$")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # fmt: skip
+
+
+# "Port in use": macOS 48, Linux 98, Windows 10048; Windows says 10013 (access denied) when another program holds
+# the port for exclusive use, or Windows has reserved it.
+PORT_IN_USE_ERRNOS = (48, 98, 10048, 10013)
 
 
 def create_listener_app(hub: ListenerHub) -> FastAPI:
@@ -221,14 +227,18 @@ class ListenerServer:
 
     async def start(self, port: int) -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if sys.platform == "win32":
+            # On Windows SO_REUSEADDR lets two programs share one port; exclusive use is the safe equivalent.
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # type: ignore[attr-defined]
+        else:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((self.host, port))
         except OSError as exc:
             sock.close()
             self.state, self.port = "error", port
             self.error = f"Port {port} is already in use on this computer. Choose another port." \
-                if exc.errno in (48, 98, 10048) else f"Could not open port {port}: {exc.strerror}"  # fmt: skip
+                if exc.errno in PORT_IN_USE_ERRNOS else f"Could not open port {port}: {exc.strerror}"  # fmt: skip
             return
         sock.listen(128)
         sock.setblocking(False)

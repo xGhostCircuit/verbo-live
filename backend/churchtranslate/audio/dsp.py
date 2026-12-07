@@ -101,7 +101,7 @@ class AutoGain:
 
 
 class QuietBoost:
-    """Raises a VERY quiet feed so the recognizers can hear it (owner 2026-11-19, Grace recording Untitled3: the
+    """Raises a VERY quiet feed so the recognizers can hear it (owner 2026-11-19, a church recording: the
     pastor at about -55 dBFS at his loudest, ~40 dB below a normal feed; the local recognizer took it all for silence
     and OpenAI misheard it and left 8-24 s gaps). AutoGain cannot help there: it reacts only above the speech gate.
 

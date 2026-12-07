@@ -32,8 +32,29 @@ if ($models) {
   Write-Host "Installing the AI models (large; this takes a while) ..."
   robocopy $models $md /E /XF "._*" "MODELS.txt" /NFL /NDL /NJH /NJS | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copying the AI models failed (robocopy $LASTEXITCODE)" }
+}
+# Download what this computer still needs (owner 2026-12-07: "make installer to download everything it needs"):
+# the free local AI chosen for THIS computer's graphics card / memory (the backup for paid Precision), the translation
+# engine and the Russian and English voices. Already-present files are skipped; an interrupted download resumes.
+Write-Host ""
+Write-Host "Downloading the AI this computer needs (about 1-10 GB, depending on the computer; needs internet once) ..."
+$report = Join-Path $env:APPDATA "ChurchTranslate Pro\install-report.json"
+New-Item -ItemType Directory -Force -Path (Split-Path $report) | Out-Null
+$env:CT_RESOURCES = $dst
+$env:PYTHONUTF8 = "1"
+Push-Location (Join-Path $dst "backend")
+& (Join-Path $dst "runtime\python.exe") -m churchtranslate doctor --quick --download --out $report
+$ok = ($LASTEXITCODE -eq 0)
+Pop-Location
+$failed = $false
+if (Test-Path $report) {
+  $r = Get-Content $report -Raw | ConvertFrom-Json
+  $failed = @($r.downloads.result | Where-Object { $_.state -like "failed*" }).Count -gt 0 -or -not $r.downloads.ok
+}
+if ($failed -or -not $ok) {
+  Write-Warning "Not everything downloaded. Run Install.cmd again, or open the app's Models page, to finish (needs internet)."
 } else {
-  Write-Host "No 'AI models' folder next to the installer: download the models in the app's Models page."
+  Write-Host "All AI downloads are ready."
 }
 Write-Host ""
 Write-Host "Done. Start ChurchTranslate Pro from the desktop or the Start menu."

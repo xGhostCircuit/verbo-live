@@ -24,10 +24,18 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from keygen import SERVICES, private_key  # noqa: E402
+from keygen import SERVICES, private_key
 
 ROOT = Path(__file__).resolve().parents[2]
-CHANNELS = tuple(sorted(json.loads(p.read_text())["edition"] for p in (ROOT / "editions").glob("*/edition.json")))
+_EDITIONS = [json.loads(p.read_text()) for p in (ROOT / "editions").glob("*/edition.json")]
+CHANNELS = tuple(sorted(e["edition"] for e in _EDITIONS))
+# the name on the public feed: church editions use their meaningless update_channel id, never the church's name
+PUBLIC = {e["edition"]: e.get("update_channel") or e["edition"] for e in _EDITIONS}
+# the update is public: no church, person or PC name inside it (owner 2026-12-07). The words live in
+# scripts/public/private_words.txt, which only the private project has (never exported).
+_WORDS = ROOT / "scripts/public/private_words.txt"
+_LIST = [w.strip() for w in _WORDS.read_text().splitlines() if w.strip()] if _WORDS.is_file() else []
+PRIVATE_TEXT = re.compile("|".join(re.escape(w) for w in _LIST).encode() or rb"(?!)", re.I)
 FORBIDDEN = re.compile(r"(paid_keys|cloudflare\.token|\.key$|\.pem$|imported_esv|\.sqlite$|\.env$)", re.I)
 
 
@@ -41,7 +49,9 @@ def build_zip(version: str, out: Path) -> Path:
         sys.exit("operator screens not built: cd apps/web && npm run build")
     z = out / f"verbo-app-{version}.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
-        for top, src in (("backend/churchtranslate", code), ("web", web)):
+        # Bibles + church-word lists go inside backend/ (0.2.0 copies accept only backend/ + web/): bundled_data
+        shipped = (("backend/data/bible", ROOT / "data/bible"), ("backend/data/glossary", ROOT / "data/glossary"))
+        for top, src in (("backend/churchtranslate", code), ("web", web), *shipped):
             for f in sorted(src.rglob("*")):
                 rel = f.relative_to(src)
                 if f.is_dir() or "__pycache__" in rel.parts or f.name.startswith("._") or f.name == ".DS_Store":
@@ -50,6 +60,8 @@ def build_zip(version: str, out: Path) -> Path:
                     sys.exit(f"refusing to package a private-looking file: {f}")
                 if f.is_symlink():
                     sys.exit(f"refusing to package a link: {f}")
+                if PRIVATE_TEXT.search(f.read_bytes()):
+                    sys.exit(f"refusing to package a file that names a church or person: {f}")
                 zf.write(f, f"{top}/{rel.as_posix()}")
     return z
 
@@ -91,7 +103,8 @@ def main() -> None:
     for c in chosen:
         if c not in CHANNELS:
             sys.exit(f"unknown channel {c}")
-        m = {"format": 1, "channel": c, "version": v, "published": now.isoformat().replace("+00:00", "Z"),
+        pub = PUBLIC[c]
+        m = {"format": 1, "channel": pub, "version": v, "published": now.isoformat().replace("+00:00", "Z"),
              "expires": (now + dt.timedelta(days=365)).isoformat().replace("+00:00", "Z"),
              "notes": notes, "notes_ru": notes_ru,
              "app": {"url": f"{args.url_base.rstrip('/')}/{z.name}", "sha256": hashlib.sha256(data).hexdigest(),
@@ -99,12 +112,12 @@ def main() -> None:
         if c == "free" and (args.installer_mac or args.installer_windows):
             m["installer"] = {k: u for k, u in (("mac", args.installer_mac), ("windows", args.installer_windows)) if u}
         raw = json.dumps(m, indent=1, ensure_ascii=False).encode()
-        (out / f"latest-{c}.json").write_bytes(raw)
-        (out / f"latest-{c}.json.sig").write_text(base64.b64encode(key.sign(raw)).decode())
+        (out / f"latest-{pub}.json").write_bytes(raw)
+        (out / f"latest-{pub}.json.sig").write_text(base64.b64encode(key.sign(raw)).decode())
     for c in CHANNELS:  # held back: the previous signed manifest stays as it was
         if c not in chosen and args.carry:
             for suffix in (".json", ".json.sig"):
-                src = Path(args.carry) / f"latest-{c}{suffix}"
+                src = Path(args.carry) / f"latest-{PUBLIC[c]}{suffix}"
                 if src.is_file():
                     shutil.copy2(src, out / src.name)
     print(f"update {v}: {z.name} ({len(data) // 1024} KB), channels {', '.join(chosen)} -> {out}")

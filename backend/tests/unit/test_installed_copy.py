@@ -55,7 +55,7 @@ def test_edition_defaults_apply_only_on_the_first_start(tmp_path, monkeypatch):
 
 
 def test_a_newer_church_installer_turns_precision_on_once(tmp_path, monkeypatch):
-    """Owner 2026-11-22: Precision (cloud_chain) runs automatically on partner church and Grace, also on computers already
+    """Owner 2026-11-22: Precision (cloud_chain) runs automatically on the church editions, also on computers already
     set up; phones/internet settings stay as the operator left them; the operator can change it back afterwards."""
     old = {"defaults": {"listener": {"enabled": True}}}
     r = _resources(tmp_path, monkeypatch, old)

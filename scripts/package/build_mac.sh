@@ -68,11 +68,15 @@ for E in $EDITIONS; do
   mkdir -p "$R/backend" "$R/bin"
   rsync -a --exclude __pycache__ --exclude '._*' "$ROOT/backend/churchtranslate" "$R/backend/"
   cp "$ROOT/backend/pyproject.toml" "$ROOT/backend/ct_boot.py" "$R/backend/"
+  # the app reads <Resources>/data: Russian Synodal + KJV Bibles, verse numbering, church-word lists (2026-12-07:
+  # missing before, so sessions could not start on an installed copy)
+  mkdir -p "$R/data"
+  rsync -a --exclude '._*' "$ROOT/data/bible" "$ROOT/data/glossary" "$R/data/"
   print -r -- "$RUNTIME_ID" > "$R/runtime_id"
   rsync -a --exclude '._*' "$ROOT/apps/web/dist/" "$R/web/"
   cp "$CF" "$R/bin/cloudflared" && chmod +x "$R/bin/cloudflared"
   # the church's defaults only (no tunnel ids, never a token)
-  python3 -c "import json,sys;e=json.load(open(sys.argv[1]));json.dump({k:e[k] for k in ('edition','church_name','defaults','defaults_version') if k in e},open(sys.argv[2],'w'),indent=1)" \
+  python3 -c "import json,sys;e=json.load(open(sys.argv[1]));json.dump({k:e[k] for k in ('edition','update_channel','church_name','defaults','defaults_version') if k in e},open(sys.argv[2],'w'),indent=1)" \
     "$ROOT/editions/$E/edition.json" "$R/edition.json"
   # a private church edition may carry its tunnel token (git-ignored editions/<church>/cloudflare.token; never Free)
   TOK="$D/editions/$E/cloudflare.token"
@@ -92,7 +96,7 @@ for E in $EDITIONS; do
     unset K
   fi
   if [[ "$E" == free && -e "$R/paid_keys" ]]; then echo "STOP: Free edition must not carry keys"; exit 1; fi
-  # partner church / Grace: the church's ESV, imported here (the church computer needs no PDF tools); never the free one
+  # church editions: the church's ESV, imported here (the church computer needs no PDF tools); never the free one
   ESV="$(print -l "$D/editions/$E/mac/"*[Ee][Ss][Vv]*.pdf(N) | grep -v '/\._' | head -1 || true)"  # none: normal
   if [[ -n "$ESV" && "$E" != free ]]; then
     T="$D/.cache/package/esv-$E"; rm -rf "$T"; mkdir -p "$T"

@@ -1,6 +1,6 @@
 [project]
 name = "churchtranslate"
-version = "0.2.0"
+version = "0.2.1"
 description = "ChurchTranslate Pro — local, free, English→Russian live sermon interpretation (backend)"
 requires-python = ">=3.12,<3.13"
 dependencies = [

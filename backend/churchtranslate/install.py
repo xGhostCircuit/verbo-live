@@ -55,7 +55,7 @@ def edition() -> dict[str, Any] | None:
 
 
 # Sections a NEWER installer of the same church may set again on a computer that is already set up (once per
-# defaults_version). Owner 2026-11-22: "make Precision the main version that runs automatically on partner church, Grace".
+# defaults_version). Owner 2026-11-22: "make Precision the main version that runs automatically on the church editions".
 # Only these sections: phones, internet address etc. stay as the operator left them.
 UPGRADE_SECTIONS = ("paid_ai",)
 

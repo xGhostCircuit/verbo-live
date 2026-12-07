@@ -594,3 +594,33 @@ Real sermon audio played into the 2i2 (Analogue 1, line level, 48 kHz), live ses
   segmenter now holds such a sentence end when the next word is visibly lowercase; measured effect is small
   (en_5min 9 → 8, ru_5min 15 → 15; word counts and commit lag unchanged) because the next word usually turns
   lowercase only one pass (~1 s) later.
+
+## Windows — NVIDIA RTX 3070 8 GB, i9-9900K, 16 GB RAM (branch `windows`, 2026-12-07)
+
+First run on a real Windows PC (a test PC; the church PCs will differ). Driver 621.47, CUDA 12
+wheels, llama.cpp b11929 win-cuda. Real sermon audio; phones SIMULATED by the soak tool.
+
+| What | Measured |
+|---|---|
+| Whisper large-v3-turbo, faster-whisper float16 on the GPU, 3 min of sermon-video-B | streaming RTF 0.31, load 3.9 s, device `cuda` |
+| Whisper float16 vs int8_float16 (5 min, streaming) | English 99.2 % same words; **Russian (a public Russian sermon video 730 s) int8 dropped a 24-word passage, every run** → float16 kept |
+| Graphics memory | Whisper float16 2.2 GB (int8 1.2), Qwen3.5 9B Q4_K_M 5.4 GB (8192 context), other programs 0.75–1.1 GB |
+| Qwen3.5 9B alone, 12 sermon sentences | median 723 / p95 1017 ms, 63.5 tokens/s, load 13 s |
+| Qwen3.5 9B in a live session next to Whisper (8 GB card full) | 13–15 tokens/s: part of the model runs off the card |
+| Silero Ксения (CPU) | RTF 0.27, load 12 s |
+| Kokoro Michael, kokoro-onnx (CPU) | about 0.3 × real time |
+| Session start (3 local models) | 28–42 s |
+
+5-minute soaks (6 simulated phones, no faults):
+
+| run | translation p50 / p95 | voice lag p50 / p95 |
+|---|---|---|
+| Free local only, EN→RU (source checkout) | 6.0 / 8.6 s | 20.4 / 33.6 s (8 GB card too small for both models) |
+| **Precision** (cloud hearing + Claude haiku + Silero), installed church-edition app, EN→RU | Claude 0.78 / 1.01 s | 5.9 / 10.9 s |
+| **Precision**, installed church-edition app, RU→EN (Kokoro Michael) | Claude 0.67 / 1.09 s | 10.7 / 15.1 s (continuous, unhurried voice) |
+
+In Precision the local backup also translates in the background (18 / 28 unspoken backup lines); the soak tool counts
+them as "translated twice" and their sentences as "missing" on phones — a test-tool limit, the Claude lines were all
+translated once and all spoken. Precision with the local backup off: session starts in 0.1 s. Instant (gpt-live)
+translated and spoke. church tunnel `church.example.org` served the phone page (200, 0.3 s); operator API over
+the tunnel 404; operator port unreachable from another computer.

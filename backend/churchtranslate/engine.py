@@ -84,6 +84,7 @@ from churchtranslate.tts.voices_en import (
     resolve_voice_en,
 )
 
+STOP_BACKUP_WAIT_S = 1.0  # Stop with paid AI speaking: the unspoken local backup gets this long to finish
 AUDIO_STALL_S = 2.0  # no sound arriving this long during a live session: red warning (live 2026-12-06)
 log = logging.getLogger(__name__)
 RETIRE_MAX_S = 180.0  # longest the previous direction's voice may keep talking after a direction switch
@@ -805,6 +806,7 @@ class SessionManager:
         direction = directions.get(self.settings.settings.languages.direction)
         # Paid AI only (owner 2026-11-20: "Free local AI as backup" off): nothing local is loaded or used.
         paid_only = self.paid.paid_only()
+        backup_missing: str | None = None  # paid AI wanted, local backup could not load: paid AI runs alone
         provider: Any = None
         translator: Any = None
         if paid_only:
@@ -815,9 +817,20 @@ class SessionManager:
             provider_name, model = "openai", ("gpt-live-transcribe" if b else "gpt-live")
         # Only parts built for this direction run: Russian speech is never sent to the English → Russian translator.
         elif tcfg.enabled and direction.built("translation"):
-            provider, translator = await asyncio.gather(
-                self.get_provider(provider_name, model), self.get_translator(self.resolve_translation_model())
-            )
+            try:
+                provider, translator = await asyncio.gather(
+                    self.get_provider(provider_name, model), self.get_translator(self.resolve_translation_model())
+                )
+            except Exception as exc:
+                # Owner 2026-12-07: paid AI (Precision / Instant) is the main translation; a missing or broken local
+                # backup must not stop the service. Run paid AI alone and say why, instead of refusing to start.
+                if not self.paid.wanted() or self.paid.why_not_paid_only(direction.id, realtime) is not None:
+                    raise
+                log.warning("Local backup not ready (%s); paid AI runs alone", exc)
+                backup_missing = str(exc)
+                paid_only, provider, translator = True, None, None
+                b = self.settings.settings.paid_ai.engine == "cloud_chain"
+                provider_name, model = "openai", ("gpt-live-transcribe" if b else "gpt-live")
         else:
             provider, translator = await self.get_provider(provider_name, model), None
         sid = new_id("ses")
@@ -866,6 +879,10 @@ class SessionManager:
         self.paid.reset()
         if paid_only:
             self.paid.note = "Paid AI only: the free local AI is off (Settings → Paid AI)."
+            if backup_missing:
+                self.paid.note = (f"Paid AI only: the free local backup is not ready ({backup_missing}). "
+                                  "If the internet drops, nothing translates until it is back.")  # fmt: skip
+                self._problem("translation", f"Free local backup not ready, paid AI runs alone: {backup_missing}")
             self.paid.start(sid)
         elif self.paid.wanted():
             why = self.paid.can_start(direction.id, realtime, self.translation is not None)
@@ -1100,7 +1117,9 @@ class SessionManager:
             if self.grouper and self.translation:
                 for thought in self.grouper.flush():
                     await self.translation.submit(thought)
-                await self.translation.drain()
+                # Owner 2026-12-07: when paid AI was speaking, the local translations are only an unspoken backup:
+                # Stop does not wait for them (8.7 s on an 8 GB Windows card). What is unfinished is saved as such.
+                await self.translation.drain(STOP_BACKUP_WAIT_S if self.paid.ended_live else 300.0)
             await self._teardown(status)
         finally:
             self._stopping = False

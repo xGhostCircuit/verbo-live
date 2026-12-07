@@ -183,6 +183,8 @@ class FasterWhisperProvider:
         if device == "auto":
             ok, why = cuda_works(self.model)
             device, self.note = ("cuda", why) if ok else ("cpu", why)
+        # GPU: float16. int8_float16 would save 1 GB but dropped a 24-word Russian passage on a real sermon, every
+        # run (English was 99.2 % identical); RTX 3070, 2026-12-07. Rule 1: never omit speech.
         compute = self.compute_type if self.compute_type != "auto" else "float16" if device == "cuda" else "int8"
         threads = psutil.cpu_count(logical=False) or 4
         try:

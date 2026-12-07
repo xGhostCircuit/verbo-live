@@ -13,7 +13,9 @@ from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-GLOSSARY_PATH = Path(__file__).resolve().parents[3] / "data" / "glossary" / "en_ru_starter.json"
+from churchtranslate.paths import bundled_data
+
+GLOSSARY_PATH = bundled_data("glossary", "en_ru_starter.json")
 
 SYSTEM_RULES = """You are a professional simultaneous interpreter for a Christian church. You translate the pastor's sermon from English into Russian for Russian-speaking listeners.
 

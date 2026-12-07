@@ -17,9 +17,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from churchtranslate.glossary.store import CATEGORIES, GlossaryError, GlossaryStore, Term
-from churchtranslate.paths import data_dir
+from churchtranslate.paths import bundled_data, data_dir
 
-STARTER_RU_EN = Path(__file__).resolve().parents[3] / "data" / "glossary" / "ru_en_starter.json"
+STARTER_RU_EN = bundled_data("glossary", "ru_en_starter.json")
 CSV_FIELDS_RU_EN = ["ru", "en", "category", "notes", "alternatives"]
 MAX_LEN = 300
 _CYR = re.compile(r"[А-Яа-яЁё]")

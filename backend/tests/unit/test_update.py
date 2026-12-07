@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import http.server
+import importlib.util
 import io
 import json
 import sys
@@ -272,3 +273,26 @@ def test_go_back_returns_to_the_previous_version(tmp_path, monkeypatch, isolated
     u.go_back()
     cur = json.loads((isolated_data_dir / "app" / "current.json").read_text())
     assert cur["version"] is None and __version__ in cur["bad"]
+
+
+def test_a_church_edition_reads_its_meaningless_public_channel(installed):
+    """The update feed is public (GitHub): a church's update files carry an id, never the church's name."""
+    (installed / "edition.json").write_text(json.dumps({"edition": "some-church", "update_channel": "c-0123abcd"}))
+    assert update.channel() == "c-0123abcd"
+    (installed / "edition.json").write_text(json.dumps({"edition": "some-church"}))
+    assert update.channel() == "some-church"  # older installers: the edition name, as before
+
+
+def test_church_editions_publish_under_an_id_and_updates_name_no_church():
+    root = Path(__file__).resolve().parents[3]
+    spec = importlib.util.spec_from_file_location("make_update_t", root / "scripts" / "release" / "make_update.py")
+    assert spec and spec.loader
+    mu = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mu)
+    for edition, public in mu.PUBLIC.items():
+        assert public == "free" if edition == "free" else (public.startswith("c-") and edition not in public)
+    words = root / "scripts" / "public" / "private_words.txt"  # private project only (never exported)
+    if words.is_file():
+        first = words.read_text().split("\n")[0].strip()
+        assert mu.PRIVATE_TEXT.search(f"live service at {first.title()}".encode())
+    assert not mu.PRIVATE_TEXT.search(b"saved by grace")

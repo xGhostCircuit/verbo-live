@@ -21,9 +21,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from churchtranslate.contracts import now_ms
-from churchtranslate.paths import data_dir
+from churchtranslate.paths import bundled_data, data_dir
 
-STARTER = Path(__file__).resolve().parents[3] / "data" / "glossary" / "en_ru_starter.json"
+STARTER = bundled_data("glossary", "en_ru_starter.json")
 CATEGORIES = ["theology", "bible_book", "names", "place", "church", "liturgy", "social", "idiom", "phrase", "other"]
 CSV_FIELDS = ["en", "ru", "category", "notes", "alternatives"]
 MAX_LEN = 300

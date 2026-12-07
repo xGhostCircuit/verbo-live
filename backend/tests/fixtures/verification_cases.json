@@ -218,8 +218,8 @@
    "note": "believed correct (developer read); pending owner review"
   },
   {
-   "en": "She now identifies by her biological gender as a girl and she had her name legally changed to grace.",
-   "ru": "Теперь она идентифицирует себя по своему биологическому полу как девушка, и ей было официально изменено имя на Грейс.",
+   "en": "She now identifies by her biological gender as a girl and she had her name legally changed.",
+   "ru": "Теперь она идентифицирует себя по своему биологическому полу как девушка, и ей было официально изменено имя.",
    "label": "ok",
    "error_types": [],
    "origin": "real:Qwen3.6-35B-A3B",

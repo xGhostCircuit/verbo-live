@@ -10,8 +10,8 @@ INSTALL
    When Windows asks about network access for Python, allow Private networks (phones on the church Wi-Fi).
 
 FIRST START
-- Open Models and download the recommended models (needs internet once), or answer "y" in Install.cmd
-  when the installer runs from the project drive.
+- Install.cmd downloads the AI this computer needs (needs internet once). If it could not finish, run
+  Install.cmd again or open the app's Models page.
 - The screens are in English. Settings -> General -> Interface language changes them (English / Russian).
 - Settings -> Languages & direction: English -> Russian or Russian -> English.
 

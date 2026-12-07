@@ -19,7 +19,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-VRS_DIR = Path(__file__).resolve().parents[3] / "data" / "bible" / "versification"
+from churchtranslate.paths import bundled_data
+
+VRS_DIR = bundled_data("bible", "versification")
 
 Verse = tuple[str, int, int]  # (book code, chapter, verse)
 

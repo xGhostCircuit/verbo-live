@@ -50,7 +50,7 @@ BOOKS_RU = ["Бытие", "Исход", "Левит", "Числа", "Второ�
 SENTENCE_END = re.compile(r"[.?!…][\"'”’»)\]]*$")
 # Russian → English: pieces are joined into whole sentences. Measured 2026-11-21 (W-sXrb2466g): the hearing cuts every
 # 8 s, so a full stop usually falls INSIDE a piece; only checking the piece's end made 20 s blocks and 5-10 s silences.
-# Live 2026-11-22 (partner church): a 17 s sentence with one comma and no full stop left the voice silent 7-10 s while it
+# Live 2026-11-22: a 17 s sentence with one comma and no full stop left the voice silent 7-10 s while it
 # waited (10 s / 6 s). With pieces now ending at real pauses (cloud_hearing voice line), 7 s / 4 s keeps sentences
 # mostly whole and caps the wait at about 4-5 s.
 WHOLE_SENTENCE_MAX_S = 7.0  # never wait longer than this for a sentence end
