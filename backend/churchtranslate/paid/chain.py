@@ -238,7 +238,7 @@ class CloudChain:
         self.local_said: list[str] = []  # local translations released for a lost piece
         sid = (sm.session or {}).get("session_id", "session")
         lang = "ru" if self.direction == "ru-en" else "en"
-        hk: dict[str, Any] = {"on_gap": self._gap}
+        hk: dict[str, Any] = {"on_gap": self._gap, "on_live": self._show_live}
         if self.direction == "ru-en":
             hk["long_piece_s"] = LONG_PIECE_S  # shorter pieces: sentence ends reach the voice sooner
         else:  # live 2026-11-29: cut at real pauses, also in a noisy room, instead of mid-word at the 8 s cap
@@ -429,6 +429,12 @@ class CloudChain:
         near = before if 0 <= t.start_s - before[2] < 3.0 else ("", 0.0, 0.0)  # not the piece before: aligned alone
         return second_hearing(t.en_text, t.start_s, t.end_s, words, near[:2])
 
+    def _show_live(self) -> None:
+        """Paid AI only: live words = heard pieces waiting for their sentence end + what is being said now."""
+        show = getattr(self.sm, "cloud_live", None)
+        if show is not None:
+            show(" ".join([*(p[2] for p in self._joined), self.hearing.live_text]))
+
     async def _submit_joined(self) -> None:
         if self._joined:
             parts, self._joined = self._joined, []
@@ -451,6 +457,7 @@ class CloudChain:
             seg_id = sm.cloud_source(start_s, end_s, text, "openai", "gpt-live-transcribe")
             if seg_id is not None:
                 ids.append(seg_id)
+            self._show_live()  # these words are a finished line now
         t = ThoughtTranslation(session_id=sm.session["session_id"], sequence=seq, source_segment_ids=ids,
                                start_s=start_s, end_s=end_s, en_text=text, source_language=src,
                                target_language=tgt, release={"engine": ENGINE_ID})  # fmt: skip

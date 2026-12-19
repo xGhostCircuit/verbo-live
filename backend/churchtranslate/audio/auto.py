@@ -88,6 +88,14 @@ def best_device(devices: list[AudioDeviceInfo], remembered: set[str]) -> AudioDe
     return max(ok, key=lambda d: _order(d, remembered), default=None)
 
 
+def same_input(devices: list[AudioDeviceInfo], dev: AudioDeviceInfo, remembered: set[str]) -> list[AudioDeviceInfo]:
+    """`dev`, then the other inputs of its kind, best first. Windows lists one interface once per driver and not every
+    driver opens (2026-12-19, a Windows PC: the Scarlett failed on WASAPI and ASIO, worked on DirectSound)."""
+    rest = [d for d in devices if d.device_id != dev.device_id and d.connected and d.max_input_channels > 0
+            and kind(d) == kind(dev) and d.host_api != dev.host_api]  # fmt: skip
+    return [dev, *sorted(rest, key=lambda d: _order(d, remembered), reverse=True)]
+
+
 def first_routing(dev: AudioDeviceInfo, remembered: dict[str, AudioRoutingProfile]) -> tuple[AudioRoutingProfile, bool]:
     """(routing, still needs a channel pick)."""
     r = remembered.get(dev.device_id)
@@ -167,7 +175,13 @@ class AutoInput:
         self.bus.publish("audio.auto", {"message": message, "device": dev.model_dump(mode="json") if dev else None})
 
     # ------------------------------------------------------------ choosing a device
-    async def use(self, dev: AudioDeviceInfo, why: str) -> None:
+    async def use_best(self, dev: AudioDeviceInfo, why: str) -> None:
+        """Use `dev`; if it does not open, the same interface through the next Windows driver."""
+        for d in same_input(self.registry.devices(), dev, set(self.remembered())):
+            if await self.use(d, why):
+                return
+
+    async def use(self, dev: AudioDeviceInfo, why: str) -> bool:
         routing, pending = first_routing(dev, self.remembered())
         for attempt in range(OPEN_TRIES):
             try:
@@ -176,7 +190,7 @@ class AutoInput:
             except Exception as exc:  # noqa: BLE001 - a just-plugged USB device is often not ready for a second
                 if attempt == OPEN_TRIES - 1:
                     self.say(f"Found {dev.name} but could not open it: {exc}", dev)
-                    return
+                    return False
                 await asyncio.sleep(OPEN_RETRY_S)
         self.settings.update({"audio_routing": routing.model_dump(mode="json")})
         self.remember(routing)
@@ -186,6 +200,7 @@ class AutoInput:
         more = " Speak into the speaker's microphone and the right channel is picked." if pending and \
             dev.max_input_channels > 2 else ""  # fmt: skip
         self.say(f"{why}: using {dev.name} (channel {chans}).{more}", dev)
+        return True
 
     async def startup(self) -> None:
         if not self.enabled or self.is_live() or self.engine.state == "running":
@@ -193,7 +208,7 @@ class AutoInput:
         async with self._lock:
             dev = best_device(self.registry.devices(), set(self.remembered()))
             if dev is not None:
-                await self.use(dev, "Sound input chosen automatically")
+                await self.use_best(dev, "Sound input chosen automatically")
 
     async def on_events(self, events: list[AudioDeviceEvent], was_using: AudioDeviceInfo | None = None) -> None:
         """was_using: the input that was open before the caller had to close it to rescan."""
@@ -206,14 +221,14 @@ class AutoInput:
             if added:
                 dev = max(added, key=lambda d: _order(d, remembered))
                 if current is None or score(dev, remembered) >= score(current, remembered):
-                    await self.use(dev, "New input plugged in")
+                    await self.use_best(dev, "New input plugged in")
                     return
             lost = current is not None and any(e.kind == "removed" and e.device.device_id == current.device_id
                                                for e in events)  # fmt: skip
             if lost:
                 dev = best_device(self.registry.devices(), remembered)
                 if dev is not None:
-                    await self.use(dev, f"{current.name if current else 'Input'} was unplugged")
+                    await self.use_best(dev, f"{current.name if current else 'Input'} was unplugged")
 
     # ------------------------------------------------------------ channel pick + unplugged while monitoring
     async def tick(self) -> None:

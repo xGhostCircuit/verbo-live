@@ -15,6 +15,7 @@ import { api } from "../lib/api";
 import { useLive } from "../lib/live";
 import type { AudioDevice, ChannelConfig, RoutingMode, RoutingProfile, Settings } from "../lib/types";
 import { Badge, Button, Card, Empty, Meter, Switch, cx, inputCls } from "../components/ui";
+import AudioOutput from "../components/AudioOutput";
 import MixerWizard from "../components/MixerWizard";
 
 interface Suggestion {
@@ -764,6 +765,8 @@ export default function AudioStudio({
             </Card>
           </>
         )}
+
+        {settings && <AudioOutput settings={settings} onSettings={onSettings} live={live} epoch={devices} />}
       </div>
     </div>
   );

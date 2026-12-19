@@ -1240,5 +1240,16 @@
 "Song?": "Песня?",
 "The sound classifier hears singing or music. Suggest only: translation goes on as usual; use Mute all if you want silence.": "Распознаватель звуков слышит пение или музыку. Только подсказка: перевод идёт как обычно; для тишины нажмите «Выключить звук везде».",
 "Song hint": "Подсказка «Песня?»",
-"Mac only. Shows “Song?” at the top when singing or music is heard. Suggest only: nothing is muted or held.": "Только Mac. Показывает «Песня?» вверху, когда слышно пение или музыку. Только подсказка: ничего не выключается и не задерживается."
+"Mac only. Shows “Song?” at the top when singing or music is heard. Suggest only: nothing is muted or held.": "Только Mac. Показывает «Песня?» вверху, когда слышно пение или музыку. Только подсказка: ничего не выключается и не задерживается.",
+"Audio output": "Выход звука",
+"Where the translated voice plays: an audio interface, a mixer or a transmitter": "Куда идёт голос перевода: аудиоинтерфейс, микшер или передатчик",
+"Play test sound": "Проверить звук",
+"Plays three soft notes on this output. Not possible during a live session.": "Играет три тихие ноты на этом выходе. Во время трансляции недоступно.",
+"Voice volume": "Громкость голоса",
+"The chosen output is not connected": "Выбранный выход не подключён",
+"The voice is off. Turn it on in Settings, Voice.": "Голос выключен. Включите его: Настройки, Голос.",
+"The voice volume is 0: nobody will hear the translation here.": "Громкость голоса 0: перевод здесь никто не услышит.",
+"This is the computer’s own sound. It stays silent in a live session unless you press Hear on this computer.": "Это звук самого компьютера. Во время трансляции он молчит, пока вы не нажмёте «Слушать на этом компьютере».",
+"The system default is now:": "Сейчас системный выход:",
+"The test sound always plays at the same level; the voice follows the volume above.": "Проверочный звук всегда одной громкости; голос следует регулятору выше."
 }

@@ -18,6 +18,16 @@ export interface AudioDevice {
   transport: string;
 }
 
+/** A place the voice can play (Audio Studio > Audio output). */
+export interface AudioOutput {
+  device_id: string;
+  index: number;
+  name: string;
+  host_api: string;
+  is_default: boolean;
+  this_computer: boolean;
+}
+
 export interface ChannelLevel {
   channel: number;
   peak_dbfs: number;

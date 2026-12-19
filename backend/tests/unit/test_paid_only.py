@@ -6,9 +6,12 @@ OpenAI or Anthropic, nothing is charged; nothing here is a measurement of the re
 
 from __future__ import annotations
 
+import asyncio
+import json
 from types import SimpleNamespace
 from typing import Any, Literal
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,6 +21,7 @@ from churchtranslate.paid import chain as chain_mod
 from churchtranslate.paid import keys
 from churchtranslate.paid.bridge import PaidBridge
 from churchtranslate.paid.chain import CloudChain
+from churchtranslate.paid.cloud_hearing import _Conn, _Piece
 from churchtranslate.paid.usage import Usage
 from churchtranslate.settings.schema import AppSettings
 
@@ -163,3 +167,66 @@ def test_setup_and_models_need_no_recognition_or_translation_model_when_paid_onl
         steps = {s["id"]: s for s in client.get("/api/setup", headers=H).json()["steps"]}
         if steps["models"]["state"] == "ok":
             assert "Paid AI only" in steps["models"]["detail"]
+
+
+async def test_live_words_show_while_he_is_still_speaking_and_leave_when_the_line_is_final(tmp_path):
+    """2026-12-19: with the backup off the screen stayed empty until a sentence was finished."""
+    sm = paid_only_manager([10.0])
+    shown: list[str] = []
+    sm.cloud_live = shown.append
+    c = CloudChain(sm, Usage(tmp_path / "u.json"), KEY, KEY, claude_client=FakeClaude())
+    h = c.hearing
+
+    async def submit(_t: ThoughtTranslation) -> None:
+        return None
+
+    c.service.submit = submit  # type: ignore[method-assign]
+
+    async def events():
+        kind = "conversation.item.input_audio_transcription."
+        yield {"type": kind + "delta", "item_id": "a", "delta": " God"}
+        yield {"type": kind + "delta", "item_id": "a", "delta": " is love"}
+        yield {"type": "input_audio_buffer.committed", "item_id": "a"}
+        yield {"type": kind + "delta", "item_id": "b", "delta": " Mercy"}  # the next piece starts before "a" is final
+        yield {"type": kind + "completed", "item_id": "a", "transcript": "God is love."}
+
+    class Ws:
+        async def __aiter__(self):
+            async for e in events():
+                yield json.dumps(e)
+
+    conn = _Conn(Ws(), 1)
+    piece = _Piece(0, 1.0, 3.0, 0.0)
+    h._pieces[0] = piece  # noqa: SLF001
+    conn.commits.append(piece)
+    updated = asyncio.get_running_loop().create_future()
+    updated.set_result(None)
+    await h._read(conn, updated)  # noqa: SLF001
+    assert shown[:3] == ["God", "God is love", "God is love Mercy"]
+    assert [r[2] for r in sm.records] == ["God is love."]  # only the finished text is saved
+    assert shown[-1] == "Mercy"  # the finished line left the live words, the next one stays
+
+
+def test_the_audio_clock_runs_without_the_local_recognizer():
+    """2026-12-19: backup off, the clock stood at 0, so no piece was ever sent for writing: no words at all."""
+    app = create_app(token=TOKEN, start_background=False)
+    with TestClient(app, base_url="http://127.0.0.1"):
+        sm = app.state.sessions
+        assert sm.transcriber is None
+        sm.ring.append(np.zeros(16000 * 3, np.float32))
+        assert sm._audio_now() == pytest.approx(3.0)  # noqa: SLF001
+
+
+def test_live_words_reach_the_screen_only_in_a_paid_only_session():
+    app = create_app(token=TOKEN, start_background=False)
+    with TestClient(app, base_url="http://127.0.0.1"):
+        sm = app.state.sessions
+        sent: list[tuple[str, Any]] = []
+        sm.bus = SimpleNamespace(publish=lambda kind, data: sent.append((kind, data)))
+        sm.session = {"session_id": "s", "paid_only": False}
+        sm.cloud_live("God is")  # the local recognizer shows its own live words
+        assert sent == []
+        sm.session["paid_only"] = True
+        sm.cloud_live("God is")
+        assert sent[0][0] == "transcript.delta" and [w.text for w in sent[0][1].provisional] == ["God", "is"]
+        sm.session = None

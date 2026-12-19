@@ -42,6 +42,7 @@ from churchtranslate.sessions.export import export_session
 from churchtranslate.sessions.store import SessionStore
 from churchtranslate.settings.schema import AppSettings
 from churchtranslate.settings.store import SettingsStore
+from churchtranslate.tts.player import check_tone
 from churchtranslate.tts.voices import VOICES, default_voice, resolve_voice
 from churchtranslate.tts.voices_en import BY_ID_EN, ENGLISH_VOICES, default_voice_en, resolve_voice_en
 from churchtranslate.update import CHECK_EVERY_S, CONFIRM_AFTER_S, Updater
@@ -106,6 +107,10 @@ class UseEngine(BaseModel):
 class StartMonitor(BaseModel):
     device_id: str
     routing: AudioRoutingProfile | None = None
+
+
+class TestOutput(BaseModel):
+    device_id: str | None = Field(default=None, description="None = the system default output.")
 
 
 class Listen(BaseModel):
@@ -438,6 +443,28 @@ def create_app(token: str | None = None, start_background: bool = True) -> FastA
             raise HTTPException(409, "Stop audio monitoring to rescan devices (PortAudio limitation).")
         return {"devices": [d.model_dump(mode="json") for d in registry.devices()],
                 "events": [e.model_dump(mode="json") for e in events]}  # fmt: skip
+
+    @app.get("/api/audio/outputs", dependencies=[api])
+    async def audio_outputs() -> Any:
+        """Where the voice can play (Audio Studio > Audio output)."""
+        chosen = settings.settings.speech.output_device_id
+        return {"outputs": [o.model_dump(mode="json") for o in registry.outputs(chosen)], "chosen": chosen}
+
+    @app.post("/api/audio/outputs/test", dependencies=[api])
+    async def test_output(body: TestOutput) -> Any:
+        """Three soft notes on one output, to check the cable and the transmitter before a service."""
+        if sessions.session:
+            raise HTTPException(409, "Stop the live session before playing the test sound.")
+        out = registry.output(body.device_id) if body.device_id else None
+        if body.device_id and out is None:
+            raise HTTPException(404, "The chosen speaker/output is not connected.")
+        player = sessions.make_player(out.index if out else None)
+        try:
+            await asyncio.to_thread(player.play, check_tone(), 48000, 1.0)
+        except Exception as exc:
+            log.warning("Test sound failed", exc_info=True)
+            raise HTTPException(503, f"This output could not be opened: {exc}"[:300]) from exc
+        return {"played": True}
 
     @app.post("/api/audio/monitor/start", dependencies=[api])
     async def monitor_start(body: StartMonitor) -> Any:

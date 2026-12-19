@@ -403,7 +403,7 @@ class SessionManager:
         self.speech: SpeechService | None = None
         self.speech_state = "off"  # off | loading | ready | error
         self.speech_error: str | None = None
-        self._speech_key: tuple[str, str | None] | None = None
+        self._speech_key: tuple[str, str | None, int | None] | None = None
         self._speech_lang: str | None = None  # language of self.speech's voice ("en" | "ru")
         # The previous direction's voice, finishing the sentences it already had (owner 2026-11-18: switching
         # direction lost the last English sentences and had the English voice read Russian)
@@ -520,7 +520,9 @@ class SessionManager:
         return self._translators[model]
 
     def _audio_now(self) -> float:
-        return self.transcriber.received_s if self.transcriber else 0.0
+        if self.transcriber:
+            return self.transcriber.received_s
+        return self.ring.total / ASR_SAMPLE_RATE  # paid AI only (backup off): no local recognizer keeps the time
 
     def _analyze(self, seg: FinalTranscriptSegment) -> None:
         """Measure how the pastor said this sentence (only while an expressive style is chosen)."""
@@ -593,7 +595,8 @@ class SessionManager:
             await self.close_speech()
             return None
         voice = self.current_voice()
-        key = (voice.id, cfg.output_device_id)
+        device = self.engine.registry.output(cfg.output_device_id) if cfg.output_device_id else None
+        key = (voice.id, cfg.output_device_id, device.index if device else None)  # a rescan may renumber the outputs
         if self.speech and self._speech_key == key:
             self.speech.s = cfg
             return self.speech
@@ -605,7 +608,6 @@ class SessionManager:
         else:
             carry = list(self.speech.order) if self.speech else []
             await self.close_speech()
-        device = self.engine.registry.get(cfg.output_device_id) if cfg.output_device_id else None
         if cfg.output_device_id and device is None:
             self.speech_state, self.speech_error = "error", "The chosen speaker/output is not connected."
             self.bus.publish("speech.state", self.speech_status())
@@ -1016,6 +1018,17 @@ class SessionManager:
         self.bus.publish("transcript.segment", seg)
         self.listeners.live_segment(seg)
         return seg.segment_id
+
+    def cloud_live(self, text: str) -> None:
+        """Paid AI only: the words OpenAI hears while the pastor is still speaking (not final, never saved), shown in
+        Live Studio and on the phones where the local recognizer's live words are otherwise shown."""
+        if self.session is None or not self.session.get("paid_only"):
+            return
+        at = self._audio_now()
+        words = [TranscriptWord(text=w, start_s=at, end_s=at) for w in text.split()]
+        delta = TranscriptDelta(session_id=self.session["session_id"], committed=[], provisional=words)
+        self.bus.publish("transcript.delta", delta)
+        self.listeners.live_delta(delta)
 
     def check_audio_flow(self, now: float | None = None) -> None:
         """Called every second during a live session (owner 2026-12-06: "why audio keeps disconnecting"). Live that day

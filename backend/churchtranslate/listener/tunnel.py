@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import time
 from collections import deque
@@ -175,7 +176,9 @@ class Tunnel:
             try:
                 self._proc = await asyncio.create_subprocess_exec(
                     *cmd, env=env, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.PIPE)  # fmt: skip
+                    stderr=asyncio.subprocess.PIPE,
+                    # Windows: the app has no console, so cloudflared would open its own terminal window
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # fmt: skip
             except OSError as exc:
                 self._set(state="error", error=f"Could not start cloudflared: {exc}")
                 return

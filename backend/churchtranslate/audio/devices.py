@@ -28,7 +28,7 @@ from dataclasses import dataclass
 
 import sounddevice as sd
 
-from churchtranslate.contracts import AudioDeviceEvent, AudioDeviceInfo, MetadataSource
+from churchtranslate.contracts import AudioDeviceEvent, AudioDeviceInfo, AudioOutputInfo, MetadataSource
 
 log = logging.getLogger(__name__)
 
@@ -234,6 +234,46 @@ def route_outputs(chosen_index: int | None) -> OutputRoute:
     return OutputRoute(system, name(system), comp, name(comp))
 
 
+# Windows lists one output once per driver. DirectSound converts mono and sample rates itself, so the voice opens on
+# every device; MME cuts names at 31 letters; WASAPI and WDM-KS refuse a format the device does not run at.
+WINDOWS_OUTPUT_APIS = ("Windows DirectSound", "MME", "Windows WASAPI")
+WINDOWS_ALIASES = ("primary sound driver", "microsoft sound mapper")  # "the default output" under another name
+
+
+def enumerate_outputs() -> list[AudioOutputInfo]:
+    """Every output of every driver (a saved choice must be found again whatever driver it came from)."""
+    hostapis = sd.query_hostapis()
+    all_devs = sd.query_devices()
+    try:
+        default_out = int(sd.default.device[1])
+    except Exception:  # noqa: BLE001
+        default_out = -1
+    # DirectSound calls its default "Primary Sound Driver"; MME gives the real name (cut at 31 letters)
+    mme = next((int(h["default_output_device"]) for h in hostapis if h["name"] == "MME"), -1)
+    mme_name = str(all_devs[mme]["name"]) if mme >= 0 else None
+    meta = os_device_metadata(frozenset(str(d["name"]) for d in all_devs))
+    out = []
+    for i, d in enumerate(all_devs):
+        if d["max_output_channels"] <= 0:
+            continue
+        name, api = str(d["name"]), hostapis[d["hostapi"]]
+        windows = api["name"] in WINDOWS_OUTPUT_APIS  # each Windows driver names the same default itself
+        out.append(AudioOutputInfo(
+            device_id=stable_device_id(api["name"], name), index=i, name=name, host_api=api["name"],
+            is_default=name.startswith(mme_name) if windows and mme_name else i == default_out,
+            this_computer=is_computer_output(name, meta.get(name, ("unknown", None))[0])))  # fmt: skip
+    return out
+
+
+def outputs_to_offer(outs: list[AudioOutputInfo], chosen_id: str | None = None) -> list[AudioOutputInfo]:
+    """Each output once. On Windows: one driver only, plus the saved choice if it came from another driver."""
+    api = next((a for a in WINDOWS_OUTPUT_APIS if any(o.host_api == a for o in outs)), None)
+    if api is None:
+        return outs
+    return [o for o in outs if o.device_id == chosen_id
+            or (o.host_api == api and not o.name.lower().startswith(WINDOWS_ALIASES))]  # fmt: skip
+
+
 def diff_devices(old: dict[str, AudioDeviceInfo], new: dict[str, AudioDeviceInfo]) -> list[AudioDeviceEvent]:
     events: list[AudioDeviceEvent] = []
     for did, dev in new.items():
@@ -271,6 +311,7 @@ class DeviceRegistry:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._devices: dict[str, AudioDeviceInfo] = {}
+        self._outputs: dict[str, AudioOutputInfo] = {}
         self.streams_open = 0  # maintained by capture sources
 
     def devices(self) -> list[AudioDeviceInfo]:
@@ -278,6 +319,12 @@ class DeviceRegistry:
 
     def get(self, device_id: str) -> AudioDeviceInfo | None:
         return self._devices.get(device_id)
+
+    def outputs(self, chosen_id: str | None = None) -> list[AudioOutputInfo]:
+        return outputs_to_offer(list(self._outputs.values()), chosen_id)
+
+    def output(self, device_id: str) -> AudioOutputInfo | None:
+        return self._outputs.get(device_id)
 
     def refresh(self, probe_rates: bool = True) -> list[AudioDeviceEvent] | None:
         """Re-scan devices. Returns None if skipped because a stream (input or output) is open."""
@@ -294,4 +341,5 @@ class DeviceRegistry:
                         dev.supported_sample_rates = self._devices[did].supported_sample_rates
             events = diff_devices(self._devices, new) if self._devices else []
             self._devices = new
+            self._outputs = {o.device_id: o for o in enumerate_outputs()}
             return events

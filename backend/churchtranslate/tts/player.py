@@ -73,6 +73,14 @@ def device_rate(sd: object, device_index: int | None) -> int | None:
         return None
 
 
+def check_tone(sample_rate: int = 48000) -> np.ndarray:
+    """Audio output > Play test sound: three soft rising notes (about 1.5 s, -18 dBFS), easy to hear on a receiver."""
+    n = int(sample_rate * 0.5)
+    t = np.arange(n) / sample_rate
+    env = np.minimum(1.0, np.minimum(t / 0.02, (0.5 - t) / 0.15))
+    return np.concatenate([0.125 * env * np.sin(2 * np.pi * f * t) for f in (440.0, 554.4, 659.3)]).astype(np.float32)
+
+
 class PlaybackFailed(RuntimeError):
     """The sentence could not be played to the end (the output stream kept closing). Reported as NOT_SPOKEN."""
 

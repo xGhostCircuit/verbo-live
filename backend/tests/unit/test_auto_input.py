@@ -264,3 +264,23 @@ async def test_a_device_that_is_not_ready_yet_is_retried(rig, monkeypatch):
     eng.fail_opens = 2
     await auto.startup()
     assert eng.device == XR18 and "using X18/XR18" in bus.msgs[-1]
+
+
+async def test_at_startup_an_interface_that_does_not_open_is_tried_through_the_next_windows_driver(rig, monkeypatch):
+    """2026-12-19: the Scarlett did not open through WASAPI; the app gave up instead of using DirectSound."""
+    monkeypatch.setattr(A, "OPEN_RETRY_S", 0.0)
+    name = "Analogue 1 + 2 (Focusrite USB Audio)"
+    wasapi = dev(name, ch=2, mixer=True).model_copy(update={"device_id": "w", "host_api": "Windows WASAPI"})
+    direct = dev(name, ch=4, mixer=True).model_copy(update={"device_id": "d", "host_api": "Windows DirectSound"})
+    auto, eng, *_ = rig(MAC, direct, wasapi)
+    opened = eng.start_device
+
+    async def start_device(device_id, routing):
+        if device_id == "w":
+            raise RuntimeError("Unanticipated host error")
+        await opened(device_id, routing)
+
+    eng.start_device = start_device
+    await auto.startup()
+    assert eng.state == "running" and eng.device.device_id == "d"
+    assert auto.settings.settings.audio_routing.device_id == "d"

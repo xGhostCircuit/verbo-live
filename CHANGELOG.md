@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2
+- Audio Studio → Audio output: choose where the translated voice plays, set its volume, play a test sound.
+- Paid AI (Precision) without the free local backup: fixed, it produced no words; live words show while the speaker talks.
+- Windows: no terminal window for the internet link; automatic input tries the next Windows driver.
+
+## 0.2.1
+- Installers carry the Bibles and church-word lists; Windows tested with an NVIDIA card; paid AI starts without the
+  local backup.
+
 ## 0.2.0 — first public version
 - Live interpretation English → Russian and Russian → English, on your own computer (Mac Apple Silicon; Windows
   NVIDIA code only).

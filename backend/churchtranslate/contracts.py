@@ -53,6 +53,19 @@ class AudioDeviceInfo(BaseModel):
                            "builtin, bluetooth, virtual, aggregate, hdmi, thunderbolt, … or unknown.")  # fmt: skip
 
 
+class AudioOutputInfo(BaseModel):
+    """A place the voice can play (Audio Studio > Audio output): most Windows outputs have no inputs, so they are
+    not in the input device list."""
+
+    device_id: str
+    index: int = Field(description="Current PortAudio index. Valid only until the next device refresh.")
+    name: str
+    host_api: str
+    is_default: bool = False
+    this_computer: bool = Field(default=False, description="This computer's own speakers/headphones: silent in a "
+                                "service unless the operator turns on Hear on this computer.")  # fmt: skip
+
+
 class AudioDeviceEvent(BaseModel):
     kind: Literal["added", "removed", "changed"]
     device: AudioDeviceInfo

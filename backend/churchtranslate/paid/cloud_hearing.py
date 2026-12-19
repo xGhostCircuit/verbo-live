@@ -72,6 +72,7 @@ class _Piece:
     sent_at: float
     text: str | None = None
     done: bool = False
+    item: str = ""  # OpenAI's id for it
 
 
 @dataclass
@@ -91,12 +92,15 @@ class CloudHearing:
                  limit_usd: Callable[[], float], on_state: Callable[[str], Awaitable[None]],
                  log_path: Path | None = None, connect: Connect = _default_connect, url: str = URL,
                  max_turn_s: float = MAX_TURN_S, long_piece_s: float | None = None, noisy_room: bool = False,
-                 on_gap: Callable[[float, float], Awaitable[None]] | None = None) -> None:  # fmt: skip
+                 on_gap: Callable[[float, float], Awaitable[None]] | None = None,
+                 on_live: Callable[[], None] | None = None) -> None:  # fmt: skip
         self._key, self.language, self.keywords, self.clock = key, language, _clean(keywords), clock
         self.on_text, self.usage, self.limit_usd, self.on_state = on_text, usage, limit_usd, on_state
         self.log_path, self._connect, self.url, self.max_turn_s = log_path, connect, url, max_turn_s
         self.long_piece_s, self.on_gap = long_piece_s, on_gap  # on_gap: a piece that never came back (start, end)
         self.noisy_room = noisy_room
+        self.on_live = on_live  # the live words changed (live_text)
+        self._live: dict[str, str] = {}  # OpenAI item -> its words so far, in speaking order, until handed to on_text
         self.status = VoiceStatus()
         self._rs = soxr.ResampleStream(IN_RATE, RATE, 1, dtype="float32")
         self._pending = np.zeros(0, np.int16)
@@ -177,6 +181,15 @@ class CloudHearing:
         """Seconds since the speaker was last heard, 0 while a piece is still being written back."""
         return 0.0 if self._pieces else max(0.0, now - self._last_voice)
 
+    @property
+    def live_text(self) -> str:
+        """Words heard but not yet given to `on_text`: OpenAI writes them while the piece is still being spoken."""
+        return " ".join(t.strip() for t in self._live.values() if t.strip())
+
+    def _live_changed(self) -> None:
+        if self.on_live is not None:
+            self.on_live()
+
     async def stop(self) -> None:
         """End of the service: the last piece is sent and written back (<= 10 s), then everything closes."""
         self._stopping = True
@@ -232,6 +245,7 @@ class CloudHearing:
         for p in [*conn.commits, *conn.items.values()]:
             if not p.done:
                 p.done, p.text = True, None
+            self._live.pop(p.item, None)
         conn.commits.clear()
         conn.items.clear()
 
@@ -239,11 +253,13 @@ class CloudHearing:
         while (p := self._pieces.get(self._next_out)) is not None and p.done:
             del self._pieces[self._next_out]
             self._next_out += 1
+            self._live.pop(p.item, None)
             if p.text:
                 await self.on_text(p.start_s, p.end_s, p.text)
             elif p.text is None and self.on_gap is not None:  # lost or failed (an empty text = nothing was said)
                 self._log("gap", start_s=round(p.start_s, 2), end_s=round(p.end_s, 2))
                 await self.on_gap(p.start_s, p.end_s)
+        self._live_changed()
 
     # ------------------------------------------------------------------ main loop
     async def _run(self) -> None:
@@ -290,6 +306,7 @@ class CloudHearing:
                 log.warning("Cloud hearing: connection lost (%s)", msg)
                 self._conn = None
                 self._drop_unanswered(conn)
+                self._live.clear()
                 await self._flush()
                 with contextlib.suppress(Exception):
                     await conn.ws.close()
@@ -326,11 +343,18 @@ class CloudHearing:
                 typ = e.get("type", "")
                 if typ == "input_audio_buffer.committed":
                     if conn.commits:
-                        conn.items[e.get("item_id", "")] = conn.commits.popleft()
+                        p = conn.commits.popleft()
+                        p.item = e.get("item_id", "")
+                        conn.items[p.item] = p
+                elif typ.endswith("input_audio_transcription.delta"):
+                    item = e.get("item_id", "")
+                    self._live[item] = self._live.get(item, "") + (e.get("delta") or "")
+                    self._live_changed()
                 elif typ.endswith("input_audio_transcription.completed"):
                     p = conn.items.pop(e.get("item_id", ""), None)
                     if p is not None:
                         p.text, p.done = (e.get("transcript") or "").strip(), True
+                        self._live[p.item] = p.text or ""
                         self._log("heard", gen=conn.gen, start_s=round(p.start_s, 2), end_s=round(p.end_s, 2),
                                   text=p.text, after_s=round(time.monotonic() - p.sent_at, 2))  # fmt: skip
                         await self._flush()

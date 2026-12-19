@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { api, ApiError, token } from "../lib/api";
-import type { AudioDevice, VoiceInfo } from "../lib/types";
+import type { AudioOutput, VoiceInfo } from "../lib/types";
 import { Badge, Button, cx, inputCls } from "./ui";
 import { Dropdown, DropdownSummary } from "./Dropdown";
 
@@ -18,13 +18,13 @@ export function useVoices(language: "ru" | "en" = "ru") {
   return voices;
 }
 
-export function useOutputs() {
-  const [outs, setOuts] = useState<AudioDevice[]>([]);
+export function useOutputs(epoch: unknown = 0) {
+  const [outs, setOuts] = useState<AudioOutput[]>([]);
   useEffect(() => {
-    api<{ devices: AudioDevice[] }>("/api/audio/devices")
-      .then((r) => setOuts(r.devices.filter((d) => d.max_output_channels > 0)))
+    api<{ outputs: AudioOutput[] }>("/api/audio/outputs")
+      .then((r) => setOuts(r.outputs))
       .catch(() => setOuts([]));
-  }, []);
+  }, [epoch]);
   return outs;
 }
 
@@ -176,19 +176,27 @@ export function VoicePicker({
 export function OutputSelect({
   value,
   onChange,
+  epoch,
+  disabled,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
+  epoch?: unknown;
+  disabled?: boolean;
 }) {
-  const outs = useOutputs();
+  const outs = useOutputs(epoch);
   return (
     <select
       className={cx(inputCls, "w-80")}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
       aria-label="Voice output"
+      disabled={disabled}
     >
       <option value="">System default output</option>
+      {value && !outs.some((d) => d.device_id === value) && (
+        <option value={value}>The chosen output is not connected</option>
+      )}
       {outs.map((d) => (
         <option key={d.device_id} value={d.device_id}>
           {d.name}
