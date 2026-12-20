@@ -151,7 +151,19 @@ def check_translation(
     kept = [w for w in latin if w not in invented]
     if invented:
         flags.append(Flag("invented_name", f"Words that are not in the English: {', '.join(invented[:6])}", "high"))
-    left = [w for w in kept if w.lower() in EN_FUNCTION_WORDS]
+    # a lower-case English word is never a name («natural человеком», «склонны romanticize», live 2026-12-20), unless he
+    # is talking about the word itself («то есть profane», «слово — exegerazo»)
+    named = {w.lower() for w in _WORD_ITSELF.findall(ru)}
+    left = [w for w in kept if w.lower() in EN_FUNCTION_WORDS or (w.islower() and w.lower() not in named)]
+    if not_russian(ru):
+        flags.append(Flag("not_translated", "The answer is still in English; write it in Russian.", "high"))
+    if _MIXED.search(ru):
+        flags.append(Flag("broken_word", "A word mixes Latin and Russian letters; write it in Russian.", "high"))
+    if "Ты, Тебя" in ru:
+        flags.append(Flag("rule_spoken", "Words of these instructions are in the translation; remove them.", "high"))
+    if _RU_NOBODY.search(ru) and en_neg and not _EN_NOBODY.search(en):
+        flags.append(Flag("negation_moved", "Russian says nobody/never/nothing; the English does not. Keep the "
+                          "negation on the word it belongs to.", "high"))  # fmt: skip
     # «устранить every препятствие» (2026-11-29): a name or a quoted word is fine, these never are
     if left and len(re.findall(r"[а-яё]+", ru.lower())) > len(latin):
         flags.append(Flag("english_left", f"English words left in the translation: {', '.join(left[:6])}", "medium"))
@@ -181,6 +193,22 @@ def check_translation(
     if previous and previous[1].strip() == ru.strip() and previous[0].strip() != en.strip():
         flags.append(Flag("duplicate_previous", "Same Russian as the previous segment for different English.", "high"))
     return flags
+
+
+_MIXED = re.compile(r"[A-Za-z][а-яёА-ЯЁ]|[а-яёА-ЯЁ][A-Za-zÀ-ɏ]|[A-Za-z]+[À-ɏ]|[А-Яа-яЁё]*\ufffd+[А-Яа-яЁё]*")
+_CYR = re.compile(r"[А-Яа-яЁё]+")
+# «никто … не верил» for "everyone … believed" (live 2026-12-20): a "nobody/never/nothing" the English never said
+_RU_NOBODY = re.compile(r"(?<![а-яё])(никто|никого|никому|никогда|ничто|ничего|ничему)(?![а-яё])", re.I)
+_EN_NOBODY = re.compile(r"\b(no|nobody|nothing|none|never|any\w*|ever|neither|nor|without|not a\w*)\b", re.I)
+
+
+_WORD_ITSELF = re.compile(r"(?:то есть|слово|означает|[«“\"(—–:])\s*([A-Za-z]+)(?![A-Za-z\s]*[A-Za-z])", re.IGNORECASE)
+
+
+def not_russian(text: str) -> bool:
+    """The "translation" is still English (live 2026-12-20: "the They ability of mass media." was never spoken)."""
+    latin = re.findall(r"[A-Za-z]{2,}", text)
+    return len(latin) >= 3 and len(latin) > 2 * len(_CYR.findall(text))
 
 
 def worst(flags: list[Flag]) -> str | None:

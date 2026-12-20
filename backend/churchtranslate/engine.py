@@ -11,6 +11,7 @@ import time
 import wave
 from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -21,9 +22,9 @@ from churchtranslate.asr.base import ASR_SAMPLE_RATE
 from churchtranslate.asr.providers import build_provider
 from churchtranslate.asr.streaming import StreamingTranscriber
 from churchtranslate.audio import ASIO_HOST
-from churchtranslate.audio.auto import ignorable_name
+from churchtranslate.audio.auto import first_routing, ignorable_name
 from churchtranslate.audio.boost import InputBoost
-from churchtranslate.audio.devices import DeviceRegistry, OutputRoute, route_outputs
+from churchtranslate.audio.devices import PORTAUDIO, DeviceRegistry, OutputRoute, route_outputs
 from churchtranslate.audio.dsp import SpeechCleanup
 from churchtranslate.audio.listen import ChannelListener
 from churchtranslate.audio.routing import (
@@ -39,6 +40,7 @@ from churchtranslate.audio.routing import (
 )
 from churchtranslate.audio.song_watch import SongWatch
 from churchtranslate.audio.sources import DeviceLostError, DeviceSource, FileSource
+from churchtranslate.audio.watch import InputWatch
 from churchtranslate.bible.english import EnglishBible
 from churchtranslate.contracts import (
     AudioDeviceInfo,
@@ -86,7 +88,22 @@ from churchtranslate.tts.voices_en import (
 
 STOP_BACKUP_WAIT_S = 1.0  # Stop with paid AI speaking: the unspoken local backup gets this long to finish
 AUDIO_STALL_S = 2.0  # no sound arriving this long during a live session: red warning (live 2026-12-06)
+RECONNECT_S = 2.0  # how often the lost input is tried again
+# Backup microphone (owner 2026-12-20: the USB mixer dropped off for 176 s in a service)
+BACKUP_AFTER_S = 3.0  # silence from the lost input before the backup is used (capture watchdog 2 s + 1)
+BACKUP_CHECK_S = 0.2  # sound the backup must deliver before it counts as working
+MAIN_POLL_S = 1.0  # how often the main input is looked for while the backup is in use
+MAIN_STEADY_S = 5.0  # the main input must be plugged in this long ...
+MAIN_CHECK_S = 2.0  # ... and then deliver sound this long, with the backup still in use, before the app goes back
+MAIN_STEADY_MAX_S = 60.0  # a main input that keeps dropping must be steady longer each time, up to this
+MAIN_SETTLED_S = 60.0  # back this long without dropping: the next loss starts at MAIN_STEADY_S again
+MAIN_RETRY_S, MAIN_RETRY_MAX_S = 5.0, 60.0  # waits between failed tries to go back
+RESCAN_WAIT_S = 15.0  # wait this long for a moment without the voice playing (PortAudio can rescan only then)
 log = logging.getLogger(__name__)
+# Auto-mute for songs: the classifier says "song" ~3.5 s after the music began (live 2026-12-20: 10:33:43 → 10:33:46.5)
+SONG_HEARD_AFTER_S = 3.0
+SONG_FINISH_MIN_S = 3.0  # wait this long for a last translation still on its way
+SONG_FINISH_MAX_S = 25.0  # never talk over the song longer than this
 RETIRE_MAX_S = 180.0  # longest the previous direction's voice may keep talking after a direction switch
 
 
@@ -121,6 +138,15 @@ class EventBus:
 Sink = Callable[[np.ndarray], Awaitable[None]]
 
 
+@dataclass
+class MainInput:
+    """The operator's input while the backup microphone stands in for it."""
+
+    device: AudioDeviceInfo
+    routing: AudioRoutingProfile
+    saved: AudioRoutingProfile  # the saved live input at that moment (tells if the operator changed channels since)
+
+
 class AudioEngine:
     def __init__(self, registry: DeviceRegistry, bus: EventBus, settings: SettingsStore) -> None:
         self.registry = registry
@@ -137,6 +163,17 @@ class AudioEngine:
         self.reconnects = 0
         self._task: asyncio.Task[None] | None = None
         self._reconnect_task: asyncio.Task[None] | None = None
+        # Backup microphone: only during a live session (the session manager sets is_live)
+        self.main: MainInput | None = None  # set while the backup is in use; self.device is then the backup
+        self.is_live: Callable[[], bool] = lambda: False
+        self.lost_at: float | None = None  # when the operator's input stopped (monotonic)
+        self.stalled_at: float | None = None  # when sound stopped arriving in a live session (check_audio_flow)
+        self.make_watch: Callable[[], InputWatch] = InputWatch
+        # after a rescan the outputs may have new numbers; before one, a voice that never pauses is asked to let go
+        self.outputs_moved: Callable[[], Awaitable[None]] | None = None
+        self.free_outputs: Callable[[], None] | None = None
+        self._steady_s = MAIN_STEADY_S
+        self._main_back_at: float | None = None
         self.listener: ChannelListener | None = None  # solo/monitor on headphones (step 15)
 
     # ---------------------------------------------------------------- control
@@ -171,6 +208,7 @@ class AudioEngine:
         self.source, self.routing = src, routing
         self.activity = ActivityTracker(src.channels)
         self.state = "running"
+        self._steady_s, self._main_back_at = MAIN_STEADY_S, None
         self._task = asyncio.create_task(self._run(src, routing), name="audio-engine")
         self.bus.publish("audio.started", self.describe())
 
@@ -195,9 +233,11 @@ class AudioEngine:
 
     async def stop(self) -> None:
         self.stop_listening()
-        if self._reconnect_task:
-            self._reconnect_task.cancel()
-            self._reconnect_task = None
+        task, self._reconnect_task = self._reconnect_task, None
+        if task:
+            task.cancel()
+            await asyncio.wait({task})  # it may be trying an input right now: that one is closed first
+        self.main = self.lost_at = self.stalled_at = None
         if self.source:
             self.source.stop()
         if self._task:
@@ -216,8 +256,19 @@ class AudioEngine:
         validate_routing(routing, self.source.channels)
         self.routing = routing
 
+    def _backup_id(self, main: AudioDeviceInfo | None, routing: AudioRoutingProfile) -> str | None:
+        """The backup microphone the operator chose for this input, or None. Never any other one."""
+        if main is None:
+            return None
+        saved = self.settings.settings.audio_routing
+        chosen = (saved if saved.device_id == main.device_id else routing).failover_device_id
+        return chosen if chosen != main.device_id else None
+
     def describe(self) -> dict[str, Any]:
         src = self.source
+        now = time.monotonic()
+        main = self.main.device if self.main else self.device
+        routing = self.main.routing if self.main else self.routing
         return {
             "state": self.state,
             "device": self.device.model_dump(mode="json") if self.device else None,
@@ -227,6 +278,12 @@ class AudioEngine:
             "routing": self.routing.model_dump(mode="json") if self.routing else None,
             "dropped_blocks": getattr(src, "dropped_blocks", 0),
             "reconnects": self.reconnects,
+            # Warning "MIXER DISCONNECTED": the operator's input, for how long, and whether the backup stands in
+            "main_device_name": main.name if main else None,
+            "on_backup": self.main is not None,
+            "backup_chosen": bool(routing and self._backup_id(main, routing)),
+            "lost_for_s": None if self.lost_at is None else round(now - self.lost_at, 1),
+            "stalled_for_s": None if self.stalled_at is None else round(now - self.stalled_at, 1),
             "listening": (
                 None if self.listener is None else {"channel": self.listener.channel, "volume": self.listener.volume}
             ),
@@ -263,7 +320,8 @@ class AudioEngine:
                 if cleanup.active:
                     mono16 = cleanup.process(mono16)
                 heard.update(mono16)  # what the recognizer gets
-                for sink in list(self.sinks):
+                # A fresh resampler (after a switch of inputs) may give nothing for its first block
+                for sink in list(self.sinks) if len(mono16) else []:
                     await sink(mono16)
                 now = time.monotonic()
                 if now - last_meter >= 0.1:
@@ -290,43 +348,240 @@ class AudioEngine:
                 await self.on_end()
         except DeviceLostError as exc:
             src.stop()
-            self.state = "device_lost"
-            err = PipelineError(stage="audio_capture", message=str(exc))
-            self.bus.publish("error", err)
-            self.bus.publish("audio.device_lost", self.describe())
-            self._reconnect_task = asyncio.create_task(self._reconnect(routing))
+            self._input_lost(str(exc), routing, src.watchdog_s if isinstance(src, DeviceSource) else 0.0)
+
+    def _input_lost(self, why: str, routing: AudioRoutingProfile, silent_s: float) -> None:
+        if self.main is not None:  # the backup stopped as well: back to waiting for the operator's input
+            self.device, routing, self.main = self.main.device, self._main_routing(self.main), None
+            self.routing = routing
+            self.stop_listening()
+            self.activity = ActivityTracker(self.device.max_input_channels)
+        now = time.monotonic()
+        if self.lost_at is None:
+            self.lost_at = now - silent_s
+            if self._main_back_at is not None and now - self._main_back_at < MAIN_SETTLED_S:
+                self._steady_s = min(self._steady_s * 2, MAIN_STEADY_MAX_S)  # it keeps dropping: no to and fro
+            else:
+                self._steady_s = MAIN_STEADY_S
+        self.state = "device_lost"
+        self.bus.publish("error", PipelineError(stage="audio_capture", message=why))
+        self.bus.publish("audio.device_lost", self.describe())
+        old = self._reconnect_task
+        if old is not None and old is not asyncio.current_task():
+            old.cancel()  # was looking for the main input while the backup ran
+        self._reconnect_task = asyncio.create_task(self._reconnect(routing))
 
     async def _reconnect(self, routing: AudioRoutingProfile) -> None:
-        """Wait for the same device (or the configured failover) to return.
-        Never switches to an unapproved device."""
-        target = self.device.device_id if self.device else None
-        candidates = [d for d in (target, routing.failover_device_id) if d]
+        """Wait for the same device to return. During a live session the backup microphone the operator chose (if any)
+        is used meanwhile. Never switches to an unapproved device."""
+        wait = RECONNECT_S
+        if self.is_live() and self._backup_id(self.device, routing) and self.lost_at is not None:
+            wait = max(0.0, self.lost_at + BACKUP_AFTER_S - time.monotonic())
         while self.state == "device_lost":
-            await asyncio.sleep(2.0)
-            await asyncio.to_thread(self.registry.refresh, False)
-            for did in candidates:
-                dev = self.registry.get(did)
-                if dev is None:
-                    continue
-                try:
-                    validate_routing(routing, dev.max_input_channels)
-                except ValueError as exc:
-                    self.bus.publish("error", PipelineError(stage="audio_capture", message=f"{dev.name}: {exc}"))
-                    continue
-                self.device = dev
-                src = DeviceSource(self.registry, dev.index, dev.device_id, dev.max_input_channels,
-                                   routing.preferred_sample_rate or int(dev.default_sample_rate))  # fmt: skip
-                try:
-                    src.start()
-                except Exception as exc:  # noqa: BLE001 - device may still be initializing
-                    log.info("Reconnect attempt failed: %s", exc)
-                    continue
-                self.reconnects += 1
-                self.source, self.state = src, "running"
-                self._task = asyncio.create_task(self._run(src, routing))
-                kind = "audio.reconnected" if did == target else "audio.failover"
-                self.bus.publish(kind, self.describe())
+            await asyncio.sleep(wait)
+            wait = RECONNECT_S
+            fresh = await asyncio.to_thread(self.registry.refresh, False) is not None
+            backup = self._backup_id(self.device, routing) if self.is_live() else None
+            if backup and await self._use_backup(backup, routing, fresh):
                 return
+            dev = self.registry.get(self.device.device_id) if self.device else None
+            if dev is None:
+                continue
+            try:
+                validate_routing(routing, dev.max_input_channels)
+            except ValueError as exc:
+                self.bus.publish("error", PipelineError(stage="audio_capture", message=f"{dev.name}: {exc}"))
+                continue
+            self.device = dev
+            try:
+                src = self._open(dev, routing)
+            except Exception as exc:  # noqa: BLE001 - device may still be initializing
+                log.info("Reconnect attempt failed: %s", exc)
+                continue
+            if backup:
+                await self._outputs_moved()
+            self.reconnects += 1
+            self.lost_at, self._main_back_at = None, time.monotonic()
+            self.source, self.state = src, "running"
+            self._task = asyncio.create_task(self._run(src, routing))
+            self.bus.publish("audio.reconnected", self.describe())
+            return
+
+    # ---------------------------------------------------------------- backup microphone
+    def _open(self, dev: AudioDeviceInfo, routing: AudioRoutingProfile) -> DeviceSource:
+        src = DeviceSource(self.registry, dev.index, dev.device_id, dev.max_input_channels,
+                           routing.preferred_sample_rate or int(dev.default_sample_rate))  # fmt: skip
+        src.start()
+        return src
+
+    async def _open_checked(
+        self, device_id: str, routing: AudioRoutingProfile | None, seconds: float, fresh: bool
+    ) -> tuple[AudioDeviceInfo, AudioRoutingProfile, DeviceSource] | None:
+        """Open this input and keep it only if sound really arrives from it for `seconds`. routing None: the channels
+        remembered for it (or all of a 1-2 channel input, or channel 1)."""
+        dev = self.registry.get(device_id)
+        if dev is None:
+            return None
+        if not fresh and dev.host_api == "MME":
+            return None  # Windows MME renumbers inputs when one is unplugged: an old number may be another microphone
+        r = routing or first_routing(dev, self.settings.settings.audio_auto.remembered)[0]
+        try:
+            validate_routing(r, dev.max_input_channels)
+            src = self._open(dev, r)
+        except Exception as exc:  # noqa: BLE001 - not there, or still starting
+            log.info("%s did not open: %s", dev.name, exc)
+            return None
+        ok = False
+        try:
+            current = self.registry.get(device_id)
+            if current is not None and current.index == src.device_index:  # no rescan renumbered it meanwhile
+                ok = await self._delivers(src, seconds)
+        finally:
+            if not ok:
+                src.stop()
+        return (dev, r, src) if ok else None
+
+    @staticmethod
+    async def _delivers(src: DeviceSource, seconds: float) -> bool:
+        got, limit = 0, time.monotonic() + seconds + 1.5
+        try:
+            async for frame in src.frames():
+                got += len(frame.data)
+                if got >= seconds * src.sample_rate:
+                    return True
+                if time.monotonic() > limit:
+                    return False
+        except DeviceLostError:
+            pass
+        return False
+
+    def _adopt(self, dev: AudioDeviceInfo, routing: AudioRoutingProfile, src: DeviceSource) -> None:
+        """Feed the same sinks from another input: the session, its clock and its recognizers go on as they are."""
+        self.stop_listening()  # solo was set up for the other input's channels and sample rate
+        self.device, self.routing, self.source, self.state = dev, routing, src, "running"
+        self.activity = ActivityTracker(src.channels)
+        self._task = asyncio.create_task(self._run(src, routing), name="audio-engine")
+
+    async def _use_backup(self, device_id: str, routing: AudioRoutingProfile, fresh: bool) -> bool:
+        main = self.device
+        assert main is not None
+        opened = await self._open_checked(device_id, None, BACKUP_CHECK_S, fresh)
+        if opened is None:
+            return False
+        dev, backup_routing, src = opened
+        self.main = MainInput(main, routing, self.settings.settings.audio_routing)
+        self._adopt(dev, backup_routing.model_copy(update={"failover_device_id": None}), src)
+        log.warning("%s is lost: using the backup microphone %s", main.name, dev.name)
+        self.bus.publish("audio.failover", self.describe())
+        self._reconnect_task = asyncio.create_task(self._watch_main(self.main), name="main-input-watch")
+        await self._outputs_moved()
+        return True
+
+    def _main_routing(self, main: MainInput) -> AudioRoutingProfile:
+        """The main input's channels; if the operator saved others for it meanwhile, those."""
+        now = self.settings.settings.audio_routing
+        if now != main.saved and now.device_id == main.device.device_id:
+            try:
+                validate_routing(now, main.device.max_input_channels)
+                return now
+            except ValueError:
+                log.warning("The newly saved channels do not fit %s", main.device.name)
+        return main.routing
+
+    async def _watch_main(self, main: MainInput) -> None:
+        """While the backup is in use: go back to the main input once it is there and steady."""
+        watch = self.make_watch()
+        seen: float | None = None
+        retry_at, wait = 0.0, MAIN_RETRY_S
+        try:
+            while self.main is main:
+                await asyncio.sleep(MAIN_POLL_S)
+                here = await watch.has(main.device.host_api, main.device.name)
+                now = time.monotonic()
+                if here is False:
+                    seen, retry_at, wait = None, 0.0, MAIN_RETRY_S
+                    continue
+                if here is None:  # cannot tell (ASIO): try, but seldom, as a try may interrupt the backup briefly
+                    wait = MAIN_RETRY_MAX_S
+                seen = now if seen is None else seen
+                if now - seen < self._steady_s or now < retry_at:
+                    continue
+                if await self._return_to_main(main):
+                    return
+                retry_at = time.monotonic() + wait
+                wait = min(wait * 2, MAIN_RETRY_MAX_S)
+        finally:
+            await watch.close()
+
+    async def _return_to_main(self, main: MainInput) -> bool:
+        did = main.device.device_id
+        # First next to the running backup, so nothing is missed; if PortAudio does not know it yet, rescan and again
+        opened = await self._open_checked(did, self._main_routing(main), MAIN_CHECK_S, fresh=False)
+        if opened is None:
+            if not await self._rescan_on_backup():
+                return False
+            opened = await self._open_checked(did, self._main_routing(main), MAIN_CHECK_S, fresh=True)
+        if opened is None:
+            return False
+        dev, routing, src = opened
+        try:
+            await self._end_run()
+        except BaseException:
+            src.stop()
+            raise
+        self.main = self.lost_at = None
+        self._main_back_at = time.monotonic()
+        self.reconnects += 1
+        self._adopt(dev, routing, src)
+        log.warning("%s is back and steady: using it again", dev.name)
+        self.bus.publish("audio.reconnected", self.describe())
+        return True
+
+    async def _end_run(self) -> None:
+        """End the current input's loop and close it, without ending the session."""
+        task, self._task = self._task, None
+        if task is not None:
+            task.cancel()
+            await asyncio.wait({task})
+        if self.source is not None:
+            self.source.stop()
+
+    async def _rescan_on_backup(self) -> bool:
+        """PortAudio sees a re-plugged input only after a rescan, and that needs every stream closed: the backup is
+        closed for the moment it takes (well under a second), between two sentences of the voice."""
+        limit, asked = time.monotonic() + RESCAN_WAIT_S, False
+        try:
+            while PORTAUDIO.outputs_open > 0:
+                if time.monotonic() > limit:
+                    if asked or self.free_outputs is None:
+                        return False
+                    self.free_outputs()
+                    asked, limit = True, time.monotonic() + 1.0
+                await asyncio.sleep(0.02)
+            dev, routing = self.device, self.routing
+            assert dev is not None and routing is not None
+            await self._end_run()
+            done = await asyncio.to_thread(self.registry.refresh, False) is not None
+            again = self.registry.get(dev.device_id)
+            try:
+                if again is None:
+                    raise LookupError("it is no longer connected")
+                src = self._open(again, routing)
+            except Exception as exc:  # noqa: BLE001 - whatever the reason, wait for either input again
+                self._input_lost(f"The backup microphone {dev.name} did not open again: {exc}", routing, 0.0)
+                return False
+            self.device, self.source = again, src
+            self._task = asyncio.create_task(self._run(src, routing), name="audio-engine")
+            return done
+        finally:
+            await self._outputs_moved()
+
+    async def _outputs_moved(self) -> None:
+        if self.outputs_moved is not None:
+            try:
+                await self.outputs_moved()
+            except Exception:
+                log.exception("Could not find the voice outputs again")
 
 
 class DeviceMonitor:
@@ -345,6 +600,9 @@ class DeviceMonitor:
 
     async def step(self) -> None:
         auto = self.auto
+        if auto is not None and auto.enabled and not auto.is_live() and getattr(auto.engine, "main", None) is not None:
+            await auto.tick()  # the session ended on the backup microphone: choose the input as without a session
+            return
         events = await asyncio.to_thread(self.registry.refresh, False)
         reopen = None
         if events is None and auto is not None and auto.enabled and not auto.is_live():
@@ -389,6 +647,8 @@ class SessionManager:
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="asr")  # one model, one thread
         self._providers: dict[tuple[str, str, str], Any] = {}  # (provider, model, language)
         self.session: dict[str, Any] | None = None
+        engine.is_live = lambda: self.session is not None  # the backup microphone is for live sessions only
+        engine.outputs_moved, engine.free_outputs = self._outputs_moved, self._free_outputs
         self.transcriber: StreamingTranscriber | None = None
         self._cloud_seq = 0  # paid AI only: numbering of the paid AI's transcript pieces (the session's record)
         self._asr_task: asyncio.Task[None] | None = None
@@ -413,6 +673,7 @@ class SessionManager:
         self.listen_here = False
         self.route_outputs: Callable[[int | None], OutputRoute] = route_outputs  # tests: no real devices
         self.output_route = OutputRoute()
+        self._voice_system: str | None = None  # the sound system output the voice was started on
         self._speech_lock = asyncio.Lock()
         self.make_player: Callable[[int | None], Player] = SoundDevicePlayer  # tests use a silent ClockPlayer
         self._preview: SpeechEngine | None = None
@@ -422,6 +683,8 @@ class SessionManager:
         # Mute all (owner 2026-12-06, songs): one switch for this computer, the sound system and phones; it can be
         # turned on before Start session and carries into the session's voice
         self.mute_all = False
+        self._song_finish: asyncio.Task[None] | None = None  # a song began: finishing the last words, then mute
+        self.auto_muted = False  # Mute all was turned on by a song (song_auto_mute), not by the operator
         self._flow: dict[str, Any] | None = None  # sound-flow watch (check_audio_flow)
         self._song: SongWatch | None = None  # song hint (suggest only)
         self.silenced = False  # Stop session pressed: voice and phones silent while the session finishes saving
@@ -617,7 +880,7 @@ class SessionManager:
         except Exception:
             log.warning("Could not list the outputs", exc_info=True)
             route = OutputRoute(device.index, device.name) if device else OutputRoute()
-        self.output_route = route
+        self.output_route, self._voice_system = route, route.system_name
         player = RoutedPlayer(self.make_player, route.system_index, route.computer_index, lambda: self.listen_here)
         if voice.language == "en":
             # English voice (RE6); expressive styles follow the Russian pastor's delivery (RE9)
@@ -654,6 +917,36 @@ class SessionManager:
         svc._wake.set()  # noqa: SLF001
         self.bus.publish("speech.state", self.speech_status())
         return svc
+
+    def _free_outputs(self) -> None:
+        """OpenAI's live voice (Instant) keeps its output open all the time: let go of it for the rescan that brings
+        the main input back (_outputs_moved gives it back). The local voice closes its output after each sentence."""
+        player = self.speech.player if self.speech else None
+        instant = self.paid.voice is not None and self.settings.settings.paid_ai.engine != "cloud_chain"
+        if isinstance(player, RoutedPlayer) and instant:
+            player.system = player.computer = None
+
+    async def _outputs_moved(self) -> None:
+        """Inputs were rescanned during a live session: the outputs may have new numbers. Same outputs as before, by
+        name; an output that is gone (the mixer's own) is silent until it is back. Phones are not affected."""
+        svc = self.speech
+        player = svc.player if svc else None
+        if svc is None or not isinstance(player, RoutedPlayer):
+            return
+        chosen = self.settings.settings.speech.output_device_id
+        device = self.engine.registry.output(chosen) if chosen else None
+        route = await asyncio.to_thread(self.route_outputs, device.index if device else None)
+        wanted = self._voice_system
+        if chosen and device is None:
+            route = OutputRoute(None, None, route.computer_index, route.computer_name)
+        elif not chosen and route.system_name != wanted:  # the system default moved: never to another loudspeaker
+            index = next((o.index for o in self.engine.registry.outputs() if o.name == wanted), None)
+            name = wanted if index is not None else None
+            route = OutputRoute(index, name, route.computer_index, route.computer_name)
+        self.output_route = route
+        player.system, player.computer = route.system_index, route.computer_index
+        if self.speech is svc and self._speech_key is not None:
+            self._speech_key = (self._speech_key[0], chosen, device.index if device else None)
 
     async def preview(self, voice_id: str, text: str) -> bytes:
         """Sample audio for the Voice screen. Reuses the live voice when it is the same one."""
@@ -717,8 +1010,9 @@ class SessionManager:
         if self.speech_state != "error":
             self.speech_state = "off"
 
-    def set_mute_all(self, on: bool) -> None:
-        self.mute_all = on
+    def set_mute_all(self, on: bool, auto: bool = False) -> None:
+        self._end_song_finish()
+        self.mute_all, self.auto_muted = on, on and auto
         if self.speech:
             self.speech.set_muted(on)
         if not on:
@@ -736,7 +1030,8 @@ class SessionManager:
         r = self.output_route
         base = {"state": self.speech_state if cfg.enabled else "off", "error": self.speech_error,
                 "enabled": cfg.enabled, "listen_here": self.listen_here, "output_name": r.system_name,
-                "computer_name": r.computer_name}  # fmt: skip
+                "computer_name": r.computer_name, "auto_muted": self.auto_muted,
+                "muted_by_hand": self.mute_all and not self.auto_muted}  # fmt: skip
         if self.speech:
             st = {**base, **self.speech.status()}
         else:
@@ -1037,37 +1332,40 @@ class SessionManager:
         shown and kept with the session (Problems)."""
         now = time.monotonic() if now is None else now
         tr = self.transcriber
-        if self.session is None or tr is None or self.session["source"].startswith("file"):
-            self._flow = None
+        if self.session is None or self.session["source"].startswith("file"):
+            self._flow = self.engine.stalled_at = None
             return
+        received = tr.received_s if tr is not None else self._audio_now()  # None: paid AI only
         f = self._flow
         if f is None or f["sid"] != self.session["session_id"]:
-            self._flow = {"sid": self.session["session_id"], "recv": tr.received_s, "at": now, "told": False}
+            self._flow = {"sid": self.session["session_id"], "recv": received, "at": now, "told": False}
             return
-        if tr.received_s > f["recv"] + 0.05:  # sound is arriving
+        if received > f["recv"] + 0.05:  # sound is arriving
             if f["told"]:
                 stalled = now - f["at"]
-                missing = max(0.0, stalled - (tr.received_s - f["recv"]))  # what arrived late in a burst is not lost
+                missing = max(0.0, stalled - (received - f["recv"]))  # what arrived late in a burst is not lost
                 msg = (f"Sound is back after {stalled:.0f} s. {missing:.0f} s of sound never reached the app: the "
                        "pastor's words in that time were not heard or translated.")  # fmt: skip
                 log.warning("Audio flow resumed: %s", msg)
                 self.bus.publish("audio.resumed", {"stalled_s": round(stalled, 1), "lost_s": round(missing, 1)})
                 if missing >= 1.0:  # sound that only came late (in a burst) lost nothing
                     self._problem("audio", msg)
-            f.update(recv=tr.received_s, at=now, told=False)
+            f.update(recv=received, at=now, told=False)
+            self.engine.stalled_at = None
         elif not f["told"] and now - f["at"] >= AUDIO_STALL_S:
             dev = getattr(self.engine, "device", None)
             name = dev.name if dev is not None else "the input"
             log.warning("No sound has arrived from %s for %.0f s", name, now - f["at"])
             self.bus.publish("audio.stalled", {"device": name, "since_s": round(now - f["at"], 1)})
             f["told"] = True
+            self.engine.stalled_at = f["at"]
 
     def _start_song_hint(self) -> None:
         """Song hint, suggest only (audio/song_watch.py): Live Studio shows "Song?"; nothing is muted or held."""
         loop = asyncio.get_running_loop()
 
         def changed(song: bool, info: dict[str, float | str]) -> None:
-            loop.call_soon_threadsafe(self.bus.publish, "music.state", {"song": song, **info})
+            loop.call_soon_threadsafe(self._song_changed, song, info)
 
         watch = SongWatch(changed)
         if not watch.start():
@@ -1079,7 +1377,58 @@ class SessionManager:
 
         self.engine.sinks.append(feed)
 
+    def _song_changed(self, song: bool, info: dict[str, float | str]) -> None:
+        """A song started or ended. With song_auto_mute (owner 2026-12-20) it works the Mute all button: on for a song,
+        off when someone speaks. What the operator pressed wins: their mute stays until they unmute, and after their
+        unmute this song is not muted again."""
+        self.bus.publish("music.state", {"song": song, **info})
+        if self.silenced or self._song is None:
+            return
+        if song and not self.mute_all and self.settings.settings.audio_processing.song_auto_mute:
+            if self.speech is not None:  # finish what was said before the song, then mute
+                self.speech.mute_from = self.listeners.mute_from = self.speech.audio_now() - SONG_HEARD_AFTER_S
+                self._song_finish = asyncio.create_task(self._mute_after_speech(), name="song-mute")
+                return
+            self.set_mute_all(True, auto=True)
+        elif not song and self._song_finish is not None:  # speaking again before the mute came: never mind
+            self._end_song_finish()
+            return
+        elif not song and self.auto_muted:
+            self.set_mute_all(False)
+        else:
+            return
+        log.info("Song: Mute all turned %s by itself", "ON" if self.mute_all else "OFF")
+        self.bus.publish("speech.state", self.speech_status())
+
+    async def _mute_after_speech(self) -> None:
+        """Auto-mute (owner 2026-12-20: "it needs to finish, then pause"). Sentences that began before the song are
+        spoken to the end; the song's own words are silent from the start. Then Mute all turns on."""
+        speech = self.speech
+        assert speech is not None
+        t0 = time.monotonic()
+        while (waited := time.monotonic() - t0) < SONG_FINISH_MAX_S:
+            # the last sentence may still be on its way from the translator
+            done = speech.paused or not speech.finishing()
+            if waited >= SONG_FINISH_MIN_S and done and not self.listeners.stream.pending_s:
+                break
+            await asyncio.sleep(0.1)
+        self._song_finish = None  # this task: not to be cancelled by set_mute_all
+        self.set_mute_all(True, auto=True)
+        log.info("Song: Mute all turned ON by itself (finished the last words in %.1f s)", time.monotonic() - t0)
+        self.bus.publish("speech.state", self.speech_status())
+
+    def _end_song_finish(self) -> None:
+        task, self._song_finish = self._song_finish, None
+        if task is not None:
+            task.cancel()
+        self.listeners.mute_from = None
+        if self.speech is not None:
+            self.speech.mute_from = None
+
     def _stop_song_hint(self) -> None:
+        self._end_song_finish()
+        if self.auto_muted:  # the session is ending: the next one starts unmuted (the voice itself is silenced already)
+            self.mute_all = self.auto_muted = False
         if self._song is not None:
             self._song.stop()
             self._song = None

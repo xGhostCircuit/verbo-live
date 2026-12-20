@@ -129,6 +129,11 @@ class KjvBible:
             )
         return [EnglishVerse(book, chapter, v, t, "kjv") for v, t in rows]
 
+    def all_verses(self) -> list[EnglishVerse]:
+        with self._lock:
+            rows = self._connect().execute("SELECT book, chapter, verse, text FROM verses").fetchall()
+        return [EnglishVerse(b, c, v, t, "kjv") for b, c, v, t in rows]
+
     def count(self) -> int:
         with self._lock:
             return int(self._connect().execute("SELECT COUNT(*) FROM verses").fetchone()[0])
@@ -171,6 +176,11 @@ class ImportedBible:
             )
         return [EnglishVerse(book, chapter, v, t, self.edition) for v, t in rows]
 
+    def all_verses(self) -> list[EnglishVerse]:
+        with self._lock:
+            rows = self._connect().execute("SELECT book, chapter, verse, text FROM verses").fetchall()
+        return [EnglishVerse(b, c, v, t, self.edition) for b, c, v, t in rows]
+
 
 class EnglishBible:
     """The English text used for Russian → English: the chosen edition if it is on this computer, else KJV."""
@@ -193,3 +203,9 @@ class EnglishBible:
         if self.active != "kjv" and self.imported is not None:
             return self.imported.verses(book, chapter, first, last)
         return self.kjv.verses(book, chapter, first, last)
+
+    def all_verses(self) -> list[EnglishVerse]:
+        """Every verse of the edition in use."""
+        if self.active != "kjv" and self.imported is not None:
+            return self.imported.all_verses()
+        return self.kjv.all_verses()

@@ -22,12 +22,13 @@ from typing import TYPE_CHECKING, Any
 
 from churchtranslate.bible.read_aloud import READ_SHARE, unread_edges
 from churchtranslate.contracts import ThoughtTranslation, TranslationStatus
-from churchtranslate.paid.claude import ClaudeTranslator
+from churchtranslate.paid.claude import ClaudeTranslator, is_translation
 from churchtranslate.paid.cloud_hearing import LONG_PIECE_S, CloudHearing
 from churchtranslate.paid.openai_text import OpenAiTextTranslator
 from churchtranslate.paid.second_hearing import second_hearing
 from churchtranslate.paid.usage import Usage
 from churchtranslate.paths import data_dir
+from churchtranslate.translation.checks import not_russian
 from churchtranslate.translation.providers import Completion
 from churchtranslate.translation.ru_en import RuEnTranslationService
 from churchtranslate.translation.service import TranslationService
@@ -87,12 +88,42 @@ CLAUDE_FAILS_TO_REST = 2
 CLAUDE_REST_S = 30.0
 
 
+# English → Russian (owner 2026-12-20: unfinished pieces were spoken: "To, | to glorify" -> «То, | чтобы прославить»,
+# "saw the | glory"). A piece never ends on one of these words, and a comma after fewer than 4 words is no place to
+# cut; the unfinished words start the next piece.
+EN_HARD_MAX_S = 9.0  # nothing but unfinished words for this long: send them anyway
+MIN_WORDS_BEFORE_COMMA = 4
+LEFTOVER_GAP_S = 6.0  # words left waiting from before a song are never joined to what comes after it
+_UNFINISHED_WORDS = (
+    "a an the this these my your his her its our their to of in on at by for from with into onto upon about "
+    "through over under between among against without within and or but nor because if when while as than that "
+    "which who whom whose where why how is are was were be been being am has have had do does did will would "
+    "shall should can could may might must not very i we he she they it's i'm we're they're you're i've we've "
+    "they've uh um so just like don't doesn't didn't let's every each some any no "
+)
+_DANGLING = set(_UNFINISHED_WORDS.split())
+_WORD_END = re.compile(r"[^\w']+$")
+
+
+def _is_dangling(word: str) -> bool:
+    return _WORD_END.sub("", word).lower().replace("’", "'") in _DANGLING
+
+
+def _without_dangling(text: str) -> int:
+    """Where to cut so that the piece does not end on unfinished words (0 = nothing else in it)."""
+    words = list(re.finditer(r"\S+", text))
+    while words and _is_dangling(words[-1][0]):
+        words.pop()
+    return words[-1].end() if words else 0
+
+
 def split_joined(parts: list[tuple[float, float, str]], max_s: float | None = None,
-                 comma_after_s: float | None = None) -> tuple[tuple[float, float, str] | None,
-                                                                 list[tuple[float, float, str]]]:  # fmt: skip
+                 comma_after_s: float | None = None, whole_phrases: bool = False
+                 ) -> tuple[tuple[float, float, str] | None, list[tuple[float, float, str]]]:  # fmt: skip
     """Russian → English: what of the joined pieces is ready to translate, and what waits for its sentence end.
     Ready = up to the last sentence end (also inside a piece); after COMMA_AFTER_S up to the last comma; after
-    WHOLE_SENTENCE_MAX_S everything. A cut inside a piece gets its time by the share of characters."""
+    WHOLE_SENTENCE_MAX_S everything. A cut inside a piece gets its time by the share of characters.
+    whole_phrases (English → Russian): never end on an article, preposition, "and" …"""
     if not parts:
         return None, []
     max_s = WHOLE_SENTENCE_MAX_S if max_s is None else max_s
@@ -105,11 +136,20 @@ def split_joined(parts: list[tuple[float, float, str]], max_s: float | None = No
     for rx, after in ((_INNER_END, 0.0), (_INNER_COMMA, comma_after_s)):
         if end - start >= after:
             found = [m.end() for m in rx.finditer(text) if rx is _INNER_END or not _NO_CUT_BEFORE.match(text, m.end())]
+            if whole_phrases and rx is _INNER_COMMA:
+                found = [c for c in found if len(text[:c].split()) >= MIN_WORDS_BEFORE_COMMA
+                         and not _is_dangling(text[:c].split()[-1])]  # fmt: skip
             if found:
                 cut = found[-1]
                 break
     if cut is None:
-        return ((start, end, text), []) if end - start >= max_s else (None, parts)
+        if end - start < max_s:
+            return None, parts
+        cut = _without_dangling(text) if whole_phrases and end - start < EN_HARD_MAX_S else len(text)
+        if cut == 0:
+            return None, parts
+        if cut >= len(text):
+            return (start, end, text), []
     # time of the cut: inside the piece it falls in, by the share of characters
     pos = 0
     for i, (s0, e0, t0) in enumerate(parts):
@@ -137,12 +177,17 @@ def church_keywords(direction: str = "en-ru") -> list[str]:
     return [*sorted(words, key=len, reverse=True)[:100], *BOOKS_EN]
 
 
+class _NotRussian(Exception):
+    pass
+
+
 class WithLocalBackup:
     """Claude (or OpenAI) translates; a piece it cannot translate (error, empty or cut-off answer) is translated by the
     free local model with the same prompt, so B still speaks it once, in its own place. Which model wrote each
     sentence is recorded on it (t.model)."""
 
-    def __init__(self, main: Any, backup: Any) -> None:
+    def __init__(self, main: Any, backup: Any, to_russian: bool = False) -> None:
+        self.to_russian = to_russian
         self.main, self._backup = main, backup
         self.name, self.model = main.name, main.model
         self.fails = 0
@@ -177,8 +222,13 @@ class WithLocalBackup:
                 c = await self.main.complete(messages, max_tokens)
                 if c.text.strip():
                     self.model, self.fails = self.main.model, 0
-                    return c
+                    if not (self.to_russian and is_translation(messages[0]["content"]) and not_russian(c.text)):
+                        return c
+                    why = "answered in English"  # live 2026-12-20: the voice cannot say it, the line was lost
+                    raise _NotRussian
                 why = f"empty answer ({c.finish_reason})"
+            except _NotRussian:
+                self.fails = -1  # Claude is well: never a reason to rest it
             except Exception as exc:  # noqa: BLE001 - any failure: the local model translates this piece
                 why = str(exc) or type(exc).__name__
             self.fails += 1
@@ -212,7 +262,8 @@ class CloudChain:
             assert claude_key is not None
             self.claude = ClaudeTranslator(claude_key, usage, client=claude_client)
         local = sm.translation  # None when the free local AI is off (paid AI only, owner 2026-11-20)
-        self.translator = WithLocalBackup(self.claude, lambda: getattr(self.sm.translation, "translator", None))
+        self.translator = WithLocalBackup(self.claude, lambda: getattr(self.sm.translation, "translator", None),
+                                          to_russian=(sm.session or {}).get("direction") != "ru-en")  # fmt: skip
         # no meaning review in B (owner 2026-11-19): it added 1.7-2.7 s on "high-risk" sentences and fixed nothing in
         # the e2e; the checks and their one automatic retry stay
         self.direction = "ru-en" if (sm.session or {}).get("direction") == "ru-en" else "en-ru"
@@ -393,8 +444,11 @@ class CloudChain:
         if self.sm.session is None or (self.closing and self.hearing_state == "stopped"):
             return
         if self.direction != "ru-en":
+            if self._joined and start_s - self._joined[-1][1] > LEFTOVER_GAP_S:
+                await self._submit_joined()  # live 2026-12-20: «Марк» + «Ангелы в церкви», 2 minutes apart
             self._joined.append((start_s, end_s, text))
-            ready, self._joined = split_joined(self._joined, EN_SENTENCE_MAX_S, EN_COMMA_AFTER_S)
+            ready, self._joined = split_joined(self._joined, EN_SENTENCE_MAX_S, EN_COMMA_AFTER_S,
+                                               whole_phrases=True)  # fmt: skip
             if ready is not None:
                 await self._submit(*ready)
             if self._joined and (self._hold_task is None or self._hold_task.done()):
@@ -426,7 +480,8 @@ class CloudChain:
             return None
         words = [(w.text, w.start, w.end) for w in [*tr.stab.committed[-150:], *tr.stab.provisional]]
         before, self._last_piece = self._last_piece, (t.en_text, t.start_s, t.end_s)
-        near = before if 0 <= t.start_s - before[2] < 3.0 else ("", 0.0, 0.0)  # not the piece before: aligned alone
+        # most pieces overlap by 0.03-0.06 s: at "0 <=" 380 of 550 seams were never compared (2026-12-20)
+        near = before if -0.5 <= t.start_s - before[2] < 3.0 else ("", 0.0, 0.0)  # not the piece before: aligned alone
         return second_hearing(t.en_text, t.start_s, t.end_s, words, near[:2])
 
     def _show_live(self) -> None:

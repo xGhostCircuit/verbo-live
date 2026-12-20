@@ -27,6 +27,12 @@ def test_speech_over_music_is_not_a_song():
     assert run(s, [(0.5, 0.1, 0.0, 0.6)] * 20) == [None] * 20
 
 
+def test_someone_speaking_over_soft_piano_after_a_song_is_speech():
+    s = SongState()  # owner 2026-12-20: with auto-mute, a prayer or a call over the piano must not stay muted
+    run(s, [(0.0, 0.7, 0.2, 0.9)] * 4)
+    assert run(s, [(0.6, 0.1, 0.0, 0.8)] * 2) == [None, False] and not s.song
+
+
 def test_a_cough_inside_a_song_does_not_end_it():
     s = SongState()
     run(s, [(0.0, 0.7, 0.2, 0.9)] * 4)

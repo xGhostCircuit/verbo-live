@@ -53,7 +53,8 @@ def second_hearing(
     """`text` with {paid / local} where the local recognizer heard other words in their place, or None when it has
     none, agrees, or heard something else entirely. `before` = (text, start) of the piece before: aligned together, so
     the words at the seam are compared with the right ones and a neighbour's words never slip in. Words only one of
-    them heard are not marked: those are stutters and seams far more often than meanings."""
+    them heard are not marked: those are stutters and
+    seams far more often than meanings."""
     prev = [w for w in before[0].split() if _norm(w)]
     mine = [w for w in text.split() if _norm(w)]
     from_s = (before[1] if prev else start_s) - MARGIN_S
@@ -73,10 +74,14 @@ def second_hearing(
             continue
         first, second = mine[max(i1, n) - n : i2 - n], near[j1:j2]
         one, two = _core([_norm(w) for w in first]), _core([_norm(w) for w in second])
+        # "Hundred percent not human" for "100% human" (live 2026-12-20): numbers are left out of `one`/`two`, so this
+        # replaced stretch looked empty on one side. A negation that one of them simply lacks is NOT marked: replayed on
+        # 1197 lines, 7 of 7 such marks were the local one missing a "not" or a stutter.
+        number = any(ch.isdigit() for w in (*first, *second) for ch in w)
         differ = (
             op == "replace" and 0 < k < len(ops) - 1 and i1 >= n
             and max(len(first), len(second)) <= MAX_WORDS
-            and one and two and one != two
+            and ((one and two) or number) and one != two
             and any(bool(set(one) & w) != bool(set(two) & w) for w in WEIGHTY)
         )  # fmt: skip
         if differ:

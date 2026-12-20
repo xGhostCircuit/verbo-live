@@ -16,6 +16,7 @@ import {
   Radio,
   Settings as SettingsIcon,
   Smartphone,
+  VolumeX,
   X,
   Wifi,
   WifiOff,
@@ -25,6 +26,7 @@ import { setInterfaceLanguage } from "./lib/i18n";
 import { api } from "./lib/api";
 import type { Settings } from "./lib/types";
 import { Badge, Button, cx } from "./components/ui";
+import InputLostBanner from "./components/InputLostBanner";
 import LiveStudio from "./pages/LiveStudio";
 import AudioStudio from "./pages/AudioStudio";
 import Sessions from "./pages/Sessions";
@@ -231,14 +233,29 @@ export default function App() {
                       : "Checking internet…"}
               </Badge>
             </span>
-            {state.song && (
+            {state.speech?.muted_by_hand && (
               <span
-                title="The sound classifier hears singing or music. Suggest only: translation goes on as usual; use Mute all if you want silence."
+                title="You pressed Mute all. It stays muted until you press Unmute all; it does not turn back on by itself."
+                data-testid="muted-by-hand"
+              >
+                <Badge tone="warn">
+                  <VolumeX size={12} />
+                  Muted by you
+                </Badge>
+              </span>
+            )}
+            {(state.song || state.speech?.auto_muted) && (
+              <span
+                title={
+                  state.speech?.auto_muted
+                    ? "Muted by itself for a song. It turns back on when someone speaks, or press Unmute all."
+                    : "The sound classifier hears singing or music. Suggest only: translation goes on as usual; use Mute all if you want silence."
+                }
                 data-testid="song-hint"
               >
                 <Badge tone="warn">
                   <Music size={12} />
-                  Song?
+                  {state.speech?.auto_muted ? "Muted: song" : "Song?"}
                 </Badge>
               </span>
             )}
@@ -284,6 +301,8 @@ export default function App() {
                 );
               })()}
           </header>
+
+          <InputLostBanner />
 
           <main className="flex-1 min-h-0 overflow-auto">
             {settings && !settings.general.setup_completed && page !== "setup" && (

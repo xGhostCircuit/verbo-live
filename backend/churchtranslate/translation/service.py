@@ -17,6 +17,7 @@ import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 from churchtranslate.bible.context import (
@@ -27,7 +28,8 @@ from churchtranslate.bible.context import (
     scripture_block,
 )
 from churchtranslate.bible.english import EnglishBible
-from churchtranslate.bible.read_aloud import READ_SHARE, READ_WHOLE, quoted, read_share, stems
+from churchtranslate.bible.read_aloud import quoted, said_twice, stems
+from churchtranslate.bible.reading_en import PREVIOUS_S, PREVIOUS_WORDS, Key, Reading, go_on, shared_finder, tokens
 from churchtranslate.bible.references import ReferenceTracker, ScriptureRef
 from churchtranslate.bible.store import SynodalBible
 from churchtranslate.contracts import (
@@ -45,29 +47,26 @@ from churchtranslate.translation.verify import SemanticVerifier, VerifierResult,
 
 log = logging.getLogger(__name__)
 RECENT_PASSAGE_THOUGHTS = 3  # B5: a passage stays in the prompt for this many thoughts after it is announced
-# Live 2026-12-06: "1 Corinthians 11" (no verse) was announced, verses 28-32 read a minute later without numbers, and
-# the Russian was paraphrased. The announced chapter stays OPEN for reading aloud this long (audio seconds) or until
-# another passage is named; every verse of it is compared with his words (ESV + KJV), with stricter rules than for
-# an announced verse because the whole chapter is searched.
-OPEN_CHAPTER_S = 600.0
-CHAPTER_SHARE = 0.75  # measured: verses read 0.82-1.0; the verse before (shared words) 0.67, his paraphrase 0.73
-CHAPTER_MIN_MATCHED = 5  # distinctive words (not "the", "man", "lord" …) of the verse he said
-NEXT_VERSE_MIN_MATCHED = 2  # the verse right after (or before) one he is reading: he reads on (short verses 30-32)
-# Precision hands on one SENTENCE at a time: a long verse read in two pieces scored ~0.35 each against the whole
-# verse (live 2026-12-06 Hebrews 12:25 "See that you do not refuse him who speaks." -> no Synodal text). A sentence
-# of the verse counts too (it must have a few distinctive words and the usual share).
-SENTENCE_MIN_MATCHED = 3
-READING_ON_S = 60.0  # audio seconds a found verse keeps its neighbours easy to find (the reading is split in pieces)
-_COMMON_EN = set(stems(
-    "the and for that with you your his him her she they them their not but are was were who whom have has had this "
-    "these those all from shall will unto upon into out our ours one man men god lord jesus christ said say says "
-    "then there when what which also even because let may might must would could should"))  # fmt: skip
+# (verse, what he read of it, the Synodal words of that, English words of them he did not say)
+ReadPart = tuple[ScriptureContext, Reading, str, str]
+READING_ON_S = 60.0  # audio seconds a verse he read keeps its neighbours easy to find (a reading is split in pieces)
+ANNOUNCED_S = 60.0  # ... and a verse whose number he said
+QUOTE_MIN_WORDS = 3  # a read part with fewer words (3+ letters) is not checked word by word
+QUOTE_OWN_WORDS = 4  # a few words of a verse inside his own sentence: the text is offered, not demanded
+ONLY_READING = 0.7  # this share of the words of a piece is the verse: he does nothing but read
+QUOTE_SHARE = 0.8  # his words must follow the verse this closely before its exact wording is demanded
 
 
-def _verse_sentences(text: str) -> list[str]:
-    """A verse's sentences (2+ only; one sentence is the verse itself)."""
-    parts = [p.strip() for p in re.split(r"(?<=[.;:?!])\s+", text) if p.strip()]
-    return parts if len(parts) > 1 else []
+_TO_GOD = re.compile(
+    r"\byou (?:have )?(?:sent|gave|came|died|rose|loved)\b|\byour (?:own |only |beloved )*(?:son|spirit)\b",
+    re.IGNORECASE,
+)
+
+
+def _word_for_word(r: Reading) -> bool:
+    """Surely reading, not saying a few words of the verse inside his own sentence ("we're born under the law and we
+    break the law constantly")."""
+    return r.share >= QUOTE_SHARE and max(r.own, r.phrase - 1) >= QUOTE_OWN_WORDS
 
 
 _SENTENCE_END = re.compile(r"[.?!…][\"'”’)\]]*$")
@@ -75,7 +74,11 @@ _SENTENCE_END = re.compile(r"[.?!…][\"'”’)\]]*$")
 # Problems that trigger one automatic re-translation (clear-cut, checkable).
 AUTO_FIX_CODES = {"negation_missing", "number_missing", "invented_name", "too_short", "repetition_loop",
                   "condition_missing", "truncated", "duplicate_previous", "empty", "scripture_numbering",
-                  "quote_word_added", "scripture_not_quoted", "english_left"}  # fmt: skip
+                  "quote_word_added", "scripture_not_quoted", "english_left",
+                  "not_translated", "broken_word", "rule_spoken", "negation_moved", "verse_twice"}  # fmt: skip
+# A line with one of these never becomes context for the next ones: Claude copied its own "romanticize" from there, also
+# into its second try (replay of live 2026-12-20, 4 of 8 runs).
+CONTEXT_SPOILERS = {"english_left", "not_translated", "broken_word", "rule_spoken"}
 # "addition" included 2026-11-14 (live test: "fatherless and orphans" became «сиротах и вдовах»; flagged but not
 # fixed). As in Russian -> English; the retry is still kept only if it scores better.
 AUTO_FIX_REVIEWER = {"verifier_omission", "verifier_addition", "verifier_wrong_number", "verifier_wrong_name",
@@ -158,6 +161,8 @@ Emit = Callable[[ThoughtTranslation], Awaitable[None]]
 
 
 class TranslationService:
+    reads_english = True  # the pastor speaks English: find the verses he reads (Russian → English has its own way)
+
     def __init__(
         self,
         translator: Translator,
@@ -173,7 +178,8 @@ class TranslationService:
         self.second_hearing: Callable[[ThoughtTranslation], str | None] | None = None
         self.references = ReferenceTracker()  # in thought order, so "verse 17" follows the last reference
         self._english_bible: EnglishBible | None = None  # to recognize a verse read aloud (ESV if imported, KJV)
-        self._read_whole_ru: list[tuple[str, str]] = []  # (Synodal label, Synodal text) read completely
+        self._only_verse = ""  # the Synodal text of this piece when he only reads
+        self._read_whole_ru: list[tuple[str, str]] = []  # (Synodal label, the Synodal words of the part he read)
         self.s = settings
         self.emit = emit
         self.queue: asyncio.Queue[ThoughtTranslation | None] = asyncio.Queue()
@@ -193,9 +199,10 @@ class TranslationService:
         self._numbers_eq: dict[str, set[str]] = {}
         self._recent: list[ScriptureContext] = []
         self._recent_left = 0
-        self._open_chapters: list[tuple[str, int]] = []  # (book, English chapter) open for reading aloud
-        self._open_until = -1.0  # audio seconds
-        self._reading: dict[tuple[str, int, int], float] = {}  # verse found read aloud -> audio time (end_s)
+        self._reading: dict[Key, float] = {}  # verse he read aloud -> audio time
+        self._announced: dict[Key, float] = {}  # verse he gave the number of (and the next ones) -> audio time
+        self._given: dict[Key, tuple[str, float, float]] = {}  # verse -> (Synodal part, how far he read, audio time)
+        self._said_before: tuple[list[str], float] = ([], -1e9)  # his last words (bible/reading_en.py), their end
         self._scripture_text = ""
 
     @property
@@ -250,72 +257,60 @@ class TranslationService:
             if not quoted(text, ru):
                 msg = f"The pastor read {label} aloud; use the Synodal wording exactly: «{text}»"
                 flags.append(Flag("scripture_not_quoted", msg))
+            elif said_twice(text, ru, en):
+                msg = f"The words of {label} are there twice: the Synodal text and your own version of the same words. "
+                flags.append(Flag("verse_twice", msg + "Keep only the Synodal text for them.", "medium"))
         return flags
 
-    def _read_aloud_en(self, spoken: str, refs: list[ScriptureRef]) -> list[tuple[ScriptureContext, float]]:
-        """English → Russian (owner 2026-11-18: "…and if we translate to Russian then RST"): verses of the current
-        or recent passage the pastor is reading aloud, matched against the English Bible (ESV and KJV)."""
+    def _english(self) -> EnglishBible:
         if self._english_bible is None:
             self._english_bible = EnglishBible("esv")
-        eb = self._english_bible
-        seen: set[tuple[str, int, int]] = set()
-        out: list[tuple[ScriptureContext, float]] = []
-        for r in refs:
-            if r.verse_start is None:
-                continue
-            for v in range(r.verse_start, (r.verse_end or r.verse_start) + READ_AHEAD_VERSES + 1):
-                if (r.book, r.chapter, v) in seen:
-                    continue
-                seen.add((r.book, r.chapter, v))
-                texts = [x.text for x in eb.verses(r.book, r.chapter, v, v)]
-                texts += [x.text for x in eb.kjv.verses(r.book, r.chapter, v, v)]
-                share = max((read_share(x, spoken) for x in texts), default=0.0)
-                if share >= READ_SHARE:
-                    one = ScriptureRef(r.book, r.chapter, v, v, r.spoken, r.relative)
-                    out += [(c, share) for c in build_context([one], self.bible) if c.verses]
-        return out
+        return self._english_bible
 
-    def _read_open_chapters(self, spoken: str, now_s: float = 0.0) -> list[tuple[ScriptureContext, float]]:
-        """Verses of an announced chapter the pastor is reading now, found from his words alone. A verse next to one
-        he is reading (this piece or the last minute) needs fewer distinctive words: he reads on."""
-        if self._english_bible is None:
-            self._english_bible = EnglishBible("esv")
-        eb = self._english_bible
-        said = stems(spoken)
-        out: list[tuple[ScriptureContext, float]] = []
-        for book, chapter in self._open_chapters:
-            by_verse: dict[int, list[str]] = {}
-            for x in [*eb.verses(book, chapter, 1, 200), *eb.kjv.verses(book, chapter, 1, 200)]:
-                by_verse.setdefault(x.verse, []).append(x.text)
-            scores: dict[int, tuple[float, int]] = {}
-            for v, texts in by_verse.items():
-                parts = [*texts, *(c for x in texts for c in _verse_sentences(x))]
-                best = max(parts, key=lambda x: read_share(x, spoken))
-                scores[v] = (read_share(best, spoken), len((stems(best) & said) - _COMMON_EN))
-                if best not in texts and scores[v][1] < SENTENCE_MIN_MATCHED:  # a part needs a few real words
-                    whole = max(texts, key=lambda x: read_share(x, spoken))
-                    scores[v] = (read_share(whole, spoken), len((stems(whole) & said) - _COMMON_EN))
-            recent = {v for (b, c, v), at in self._reading.items() if (b, c) == (book, chapter)
-                      and now_s - at <= READING_ON_S}  # fmt: skip
-            found = {v for v, (sh, n) in scores.items() if sh >= CHAPTER_SHARE and n >= CHAPTER_MIN_MATCHED}
-            grew = True
-            while grew:  # reading on: neighbours of verses he is reading
-                near = {v + d for v in found | recent for d in (-1, 1)} - found
-                more = {v for v in near if v in scores and scores[v][0] >= CHAPTER_SHARE
-                        and scores[v][1] >= NEXT_VERSE_MIN_MATCHED}  # fmt: skip
-                grew = bool(more)
-                found |= more
-            for v in sorted(found):
-                self._reading[(book, chapter, v)] = now_s
-                one = ScriptureRef(book, chapter, v, v)
-                out += [(c, scores[v][0]) for c in build_context([one], self.bible) if c.verses]
+    def _prepare_reading(self) -> None:
+        """Build the index of the Bible (once per app start, about a second); never blocks translation."""
+        try:
+            shared_finder(self._english(), self.bible).build()
+        except Exception as exc:  # noqa: BLE001 - without it, references and their text still work
+            log.warning("Bible index failed: %s", exc)
+
+    def _fits(self, t: ThoughtTranslation, options: list[ScriptureRef]) -> ScriptureRef | None:
+        """ "Verse 6" with several chapters open: the one whose verse 6 he is saying in this piece."""
+        keys = {(r.book, r.chapter, v): r for r in options if r.verse_start is not None
+                for v in range(r.verse_start, (r.verse_end or r.verse_start) + 1)}  # fmt: skip
+        found = shared_finder(self._english(), self.bible).find(t.en_text, announced=keys, anywhere=False)
+        best = max(found, key=lambda r: r.score, default=None)
+        return keys.get(best.key) if best else None
+
+    def _read_aloud_en(self, t: ThoughtTranslation) -> list[ReadPart]:
+        """English → Russian (owner 2026-11-18: "…and if we translate to Russian then RST"): the verses he is reading
+        in this piece, each with the part of its Synodal text he read (bible/reading_en.py)."""
+        now = t.start_s
+        self._reading = {k: at for k, at in self._reading.items() if now - at <= READING_ON_S}
+        self._announced = {k: at for k, at in self._announced.items() if now - at <= ANNOUNCED_S}
+        words, at = self._said_before
+        before = words if now - at <= PREVIOUS_S else []
+        self._said_before = ((before + tokens(t.en_text))[-PREVIOUS_WORDS:], t.end_s)
+        finder = shared_finder(self._english(), self.bible)
+        out: list[ReadPart] = []
+        for r in finder.find(t.en_text, before, self._announced, self._reading, self.references.open_chapters(now)):
+            for c in build_context([ScriptureRef(*r.key, r.verse)], self.bible):
+                part, skipped = finder.synodal_part(r, " ".join(v.text for v in c.verses)) if c.verses else ("", "")
+                if part:
+                    before, end, at = self._given.get(r.key, ("", 1.0, -1e9))
+                    if now - at <= READING_ON_S and r.span[0] >= end - 0.1:
+                        part = go_on(part, before)
+                    self._given[r.key] = (part, r.span[1], t.end_s)
+                    out.append((c, r, part, skipped))
+            self._reading[r.key] = t.end_s
+            self.references.was_read(*r.key, t.end_s, quoted_only=r.tier == "anywhere")
         return out
 
     def _scripture(self, t: ThoughtTranslation) -> str:
         """Detect references, look up the Synodal Bible (local, offline) and record them on the thought."""
         refs: list[ScriptureRef] = []
         try:
-            refs = self.references.scan(t.en_text)
+            refs = self.references.scan(t.en_text, t.start_s, lambda options: self._fits(t, options))
             contexts = build_context(refs, self.bible)
             # Following verses only for the NEXT thoughts: shown in the same thought they made the model
             # write a range ("Romans 16:25" -> «14:24-26») or keep an English verse number (verified).
@@ -329,43 +324,73 @@ class TranslationService:
         elif self._recent_left > 0:
             recent, self._recent_left = self._recent, self._recent_left - 1
         self._numbers_eq = number_equivalents(contexts)
-        if refs:  # a newly named passage replaces the open one
-            self._open_chapters = list(dict.fromkeys((r.book, r.chapter) for r in refs))
-            self._reading = {}
-            self._open_until = t.end_s + OPEN_CHAPTER_S
-        read: list[tuple[ScriptureContext, float]] = []
+        # "Verse 6" that may belong to another open chapter: not shown on the phones, and in the prompt only when its
+        # Synodal number differs (psalms)
+        sure = [c for c in contexts if c.ref.sure]
+        contexts = [c for c in contexts if c.ref.sure or c.renumbered]
+        recent = [c for c in recent if c.verses or c.ref.sure]
+        for r in refs:
+            if r.verse_start is not None:  # ... and the next ones: he usually reads on
+                last = (r.verse_end or r.verse_start) + READ_AHEAD_VERSES
+                self._announced |= {(r.book, r.chapter, v): t.end_s for v in range(r.verse_start, last + 1)}
+        read: list[ReadPart] = []
         try:
-            read = self._read_aloud_en(t.en_text, [c.ref for c in (contexts or recent)])
-            if self._open_chapters and t.start_s <= self._open_until:
-                have = {c.syn_label for c, _ in read}
-                read += [(c, x) for c, x in self._read_open_chapters(t.en_text, t.end_s) if c.syn_label not in have]
+            read = self._read_aloud_en(t)
         except Exception as exc:  # noqa: BLE001 - never blocks translation
             log.warning("Read-aloud check failed: %s", exc)
-        read_labels = {c.syn_label for c, _ in read}
+        read_labels = {c.syn_label for c, *_ in read}
         t.scripture = [
             ScriptureInfo(en_ref=c.ref.label, syn_ref=c.syn_label, renumbered=c.renumbered, relative=c.ref.relative,
                           synodal_text=[f"{v.chapter}:{v.verse} {v.text}" for v in c.verses],
                           read_aloud=c.syn_label in read_labels)
-            for c in contexts
+            for c in sure
         ]  # fmt: skip
         shown = {s.syn_ref for s in t.scripture}
         t.scripture += [
             ScriptureInfo(en_ref=c.ref.label, syn_ref=c.syn_label, renumbered=c.renumbered, relative=c.ref.relative,
                           synodal_text=[f"{v.chapter}:{v.verse} {v.text}" for v in c.verses], read_aloud=True)
-            for c, _ in read if c.syn_label not in shown
+            for c, *_ in read if c.syn_label not in shown
         ]  # fmt: skip
-        self._read_whole_ru = [(c.syn_label, " ".join(v.text for v in c.verses)) for c, share in read
-                               if share >= READ_WHOLE]  # fmt: skip
-        block = scripture_block(contexts, recent)
-        if read:
-            lines = ["The pastor is READING ALOUD in the CURRENT segment (his words match the English Bible):"]
-            lines += [f"- {c.syn_label} (Russian Synodal): «{' '.join(v.text for v in c.verses)}»" for c, _ in read]
-            lines.append(
-                "For the words where he reads it, write exactly this Synodal text (only the part he reads), "
-                "with its reference as he says it. Translate his own comments around it normally."
-            )
-            block = "\n".join([b for b in (block, *lines) if b])
-        return block
+        his = tokens(t.en_text)
+        covered = len({i for _c, r, _p, _s in read for i in r.places}) / max(1, len(his))
+        self._only_verse = " ".join(p for *_x, p, _s in read) if covered >= ONLY_READING else ""
+        # "You sent forth your Son": he tells the verse to God in a prayer, so it must stay «Ты»
+        prayed = _TO_GOD.search(t.en_text) is not None
+        self._read_whole_ru = [
+            (c.syn_label, part)
+            for c, r, part, skipped in read
+            if not skipped and _word_for_word(r) and not prayed and len(stems(part)) >= QUOTE_MIN_WORDS
+        ]
+        return self._scripture_prompt(contexts, recent, read, prayed)
+
+    def _scripture_prompt(self, contexts: list[ScriptureContext], recent: list[ScriptureContext],
+                          read: list[ReadPart], prayed: bool = False) -> str:  # fmt: skip
+        """The Bible section for the translator. Only the part of a verse he reads is shown: shown whole (live
+        2026-12-20), the rest was spoken too, before he read it and again when he did (Matthew 1:19, Galatians 4:5),
+        and the verse's narration got into his quotation («Мария же сказала Ангелу: …», Luke 1:34)."""
+        if not read:
+            return scripture_block(contexts, recent)
+        labels = {c.syn_label for c, *_ in read}
+        block = scripture_block([replace(c, verses=[]) if c.syn_label in labels else c for c in contexts])
+        lines = ["The pastor is READING ALOUD in the CURRENT segment (his words match the English Bible):"]
+        for c, r, part, skipped in read:
+            only = "" if part == " ".join(v.text for v in c.verses) else ", only the part he reads now"
+            lines.append(f"- {c.syn_label} (Russian Synodal{only}): «{part}»")
+            if prayed:
+                lines.append("  He says it to God in his prayer: use its wording, but keep «Ты», «Твой» as he does")
+            elif not _word_for_word(r):
+                lines.append("  Only a few words of it, maybe inside his own sentence: use its wording for them, "
+                             "fitted to the grammar of his sentence")  # fmt: skip
+            if skipped:
+                lines.append(f"  He does NOT read these words of it now, so leave out their Russian: {skipped}")
+        lines.append(
+            "For the words where he reads it, write exactly this Synodal text (only the part he reads), with its "
+            "reference only if he says it. It REPLACES your own translation of those words: write them once, never a "
+            "second translation of them, also not when it lacks a word he says (as sons), and never add the rest of "
+            "the verse or who is speaking in it. "
+            "Translate his own comments around it normally."
+        )
+        return "\n".join([b for b in (block, *lines) if b])
 
     def _heard_too(self, t: ThoughtTranslation) -> str | None:
         try:
@@ -434,6 +459,10 @@ class TranslationService:
                  + "\n".join(f"- {f.message}" for f in fixable)
                  + "\nTranslate the CURRENT segment again, fixing only these problems and keeping everything else."},
             ]  # fmt: skip
+            if any(f.code in CONTEXT_SPOILERS for f in fixable):  # it copies a bad answer it is shown: start fresh
+                words = ", ".join(dict.fromkeys(re.findall(r"[A-Za-z][A-Za-z'’-]+", ru))) or "every word"
+                note = f"\n\n(Write the whole translation in Russian letters. Translate these too: {words})"
+                retry_msgs = [*msgs[:-1], {**msgs[-1], "content": msgs[-1]["content"] + note}]
             ru2, _err2, c2 = await self._generate(retry_msgs, t)
             if ru2 is not None:
                 flags2 = self._checks(t.en_text, ru2, c2.finish_reason)
@@ -442,6 +471,10 @@ class TranslationService:
                     ru, flags, review, info["kept"] = ru2, flags2, review2, "retry"
                     t.latency_ms["retry"] = round(c2.total_ms, 1)
 
+        if self._only_verse and any(f.code == "verse_twice" for f in flags):
+            # still the verse and its own version of it: he did nothing but read here, so the verse itself is the answer
+            ru, info["kept"] = self._only_verse, "synodal"
+            flags = self._checks(t.en_text, ru, None)
         all_flags = flags + (review.as_flags() if review else [])
         t.ru_text = ru
         t.status = TranslationStatus.TRANSLATED
@@ -451,7 +484,8 @@ class TranslationService:
                    for f in all_flags]  # fmt: skip
         t.needs_attention = any(f.severity == "high" for f in all_flags)
         t.verification = info
-        self.history.append((t.en_text, ru))
+        if not any(f.code in CONTEXT_SPOILERS for f in all_flags):
+            self.history.append((t.en_text, ru))
         self.reviewed += int(info["reviewed"])
         self.retried += int(info["retried"])
         self.fixed += int(info["kept"] == "retry")
@@ -468,6 +502,8 @@ class TranslationService:
             return VerifierResult("unknown")
 
     async def _run(self) -> None:
+        if self.reads_english:
+            await asyncio.to_thread(self._prepare_reading)
         while True:
             t = await self.queue.get()
             if t is None:

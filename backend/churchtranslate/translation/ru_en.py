@@ -182,6 +182,8 @@ class RuEnTranslationService(TranslationService):
     translation (field names kept so stored sessions and the English → Russian screens stay unchanged; the thought's
     source_language / target_language say which is which)."""
 
+    reads_english = False
+
     def __init__(self, translator, settings, emit, english_bible: EnglishBible | None = None,
                  review: bool = True) -> None:  # fmt: skip
         super().__init__(translator, settings, emit, review=review)

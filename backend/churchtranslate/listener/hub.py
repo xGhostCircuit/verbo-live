@@ -78,9 +78,9 @@ def encode_mp3(audio: np.ndarray, sample_rate: int) -> bytes:
 
 # ---------------------------------------------------------------------- screen-off mode: one continuous voice stream
 # Owner 2026-12-06: phone BROWSERS lose the voice when the screen turns off (the page's JS is suspended, so the next
-# sentence's clip never starts). Opt-in on the phone page: one endless MP3 (like internet radio) that the browser
-# keeps playing locked. Every stream phone hears the same timeline as the church voice: a sentence's audio when the
-# church voice plays it, silence in real time between sentences and while Mute all is on.
+# sentence's clip never starts). Default on the phone page (2026-12-20): one endless MP3 (like internet radio) that
+# the browser keeps playing locked. Every stream phone hears the same timeline as the church voice: a sentence's audio
+# when the church voice plays it, silence in real time between sentences and while Mute all is on.
 STREAM_TICK_S = 0.1  # audio is made and sent in steps of this length
 STREAM_LEVEL = 0.6  # LAME constant bit rate at 24 kHz mono: 0.6 = 64 kbit/s (measured 2026-12-06), 8 KB/s
 STREAM_PREBUFFER_S = 0.5  # a phone that connects gets the last this-much at once, so its player starts promptly
@@ -293,7 +293,8 @@ class ListenerHub:
         # Mute all (owner 2026-12-06, for songs): while it is on, phones get no voice AND no text; they go on with the
         # next sentence after Unmute. Everything is still translated and saved for the operator (rule 1).
         self.muted: Callable[[], bool] = lambda: False
-        # screen-off mode (owner 2026-12-06), opt-in per phone; a lambda: the engine sets `muted` after this
+        self.mute_from: float | None = None  # a song began here: text from then on is held (SpeechService.mute_from)
+        # screen-off mode (owner 2026-12-06), one switch per phone; a lambda: the engine sets `muted` after this
         self.stream = VoiceStream(lambda: self.muted())  # noqa: PLW0108
         self.seq = 0
         self.buffer: deque[dict[str, Any]] = deque(maxlen=REPLAY)
@@ -394,7 +395,7 @@ class ListenerHub:
         text = " ".join(words[-LIVE_WORDS:])
         if len(words) > LIVE_WORDS:
             text = "… " + text
-        if self.muted():
+        if self.muted() or self.mute_from is not None:
             return
         if text != self.live_text:
             self.live_text = text
@@ -432,7 +433,7 @@ class ListenerHub:
     def translation(self, t: ThoughtTranslation) -> None:
         if self.session is None or t.session_id != self.session["id"] or t.status == TranslationStatus.PENDING:
             return
-        if self.muted():
+        if self.muted() or (self.mute_from is not None and t.start_s >= self.mute_from):
             self._live_translated(t)
             return
         s = self.sentences.get(t.thought_id) or {"id": t.thought_id, "n": t.sequence, "spoken": None}

@@ -89,7 +89,7 @@ def build_context(refs: list[ScriptureRef], bible: SynodalBible | None, ahead: i
             first = (r.verse_end or r.verse_start or 0) + 1
             fetch += [s for s in _mapped(r.book, r.chapter, range(first, first + ahead)) if s not in fetch]
         texts: list[VerseText] = []
-        if bible is not None:
+        if bible is not None and r.sure:  # not sure which chapter "verse 6" is in: the number only, never its text
             for b, ch, v in fetch[:MAX_VERSES_IN_PROMPT]:
                 if (t := bible.verse(b, ch, v)) is not None:
                     texts.append(t)
@@ -102,7 +102,8 @@ RULES = [
     "- Say each reference with the Synodal book name and Synodal numbers shown above, written as digits "
     "(«Псалом 22», «От Иоанна 3:16»).",
     "- If the pastor reads a verse word for word, use the Synodal wording above for exactly the words he reads.",
-    "- If he paraphrases, retells or reads only part, translate his own words. Never add verse text he did not say.",
+    "- If he paraphrases, retells or reads only part, translate his own words. Never add verse text he did not say, "
+    "nor who is speaking in the verse.",
 ]
 
 

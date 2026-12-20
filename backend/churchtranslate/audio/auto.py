@@ -237,10 +237,11 @@ class AutoInput:
         if self.is_live():
             self._hint_while_live()
             return
-        if self.engine.state == "device_lost":
+        main = getattr(self.engine, "main", None)  # the session ended while the backup microphone stood in for it
+        if self.engine.state == "device_lost" or main is not None:
             await self.engine.stop()  # stop waiting for it; a refresh now sees the remaining devices
             events = await asyncio.to_thread(self.registry.refresh, False) or []
-            gone = self.engine.device
+            gone = main.device if main is not None else self.engine.device
             if gone is not None and not any(
                 e.kind == "removed" and e.device.device_id == gone.device_id for e in events
             ):
@@ -293,6 +294,8 @@ class AutoInput:
         """During a service nothing changes by itself; if the speech is clearly on another channel, ASK."""
         if self.engine.state != "running" or self.engine.activity is None or self.engine.source is None:
             return
+        if getattr(self.engine, "main", None) is not None:
+            return  # the backup microphone is in use: its channels must not be saved as the live input
         action, ch = channel_choice(self.engine.activity, self.engine.source.channels)
         if action != "pick" or ch is None or self._selected_is_talking():
             self._hint_votes = 0

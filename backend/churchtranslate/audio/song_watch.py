@@ -1,11 +1,12 @@
 """Song hint, SUGGEST ONLY (owner 2026-12-06 "do all", item 9): during a live session the macOS built-in sound
 classifier (Apple SoundAnalysis, offline) listens beside the recognizer; when it hears a song, Live Studio shows
-"Song?". Nothing is muted, held or changed: translation goes on exactly as before. Song starts/ends are logged so
-they can be compared with what was really sung.
+"Song?". Nothing is muted, held or changed, unless the owner turned on "Mute songs by itself" (song_auto_mute,
+2026-12-20; engine.py). Song starts/ends are logged so they can be compared with what was really sung.
 
 Rules measured on the 2026-11-22 and 11-29 services (data/eval/live_2026-11-29/song_test): speech < 0.1 and
 singing/choir/music > 0.3 in 4 results in a row = song (0 s of either sermon taken for a song); speech > 0.4 and
-above the music in 2 results = speech again. Other systems (Windows): no hint (code only, nothing runs).
+above the singing in 2 results = speech again (2026-12-20: instruments under a speaker no
+longer count as a song). Other systems (Windows): no hint (code only, nothing runs).
 """
 
 from __future__ import annotations
@@ -37,7 +38,8 @@ class SongState:
     def update(self, speech: float, singing: float, choir: float, music: float) -> bool | None:
         """One classifier result. Returns True/False when the state changes, else None."""
         musical = max(singing, choir, music)
-        hit = (speech > 0.4 and speech > musical) if self.song else (speech < 0.1 and musical > 0.3)
+        # back to speech as soon as talking is above the SINGING: a prayer or a call over soft piano must not stay muted
+        hit = (speech > 0.4 and speech > max(singing, choir)) if self.song else (speech < 0.1 and musical > 0.3)
         self._run = self._run + 1 if hit else 0
         if self._run >= (SONG_OFF if self.song else SONG_ON):
             self.song, self._run = not self.song, 0
@@ -128,3 +130,7 @@ class SongWatch:
                 info: dict[str, float | str] = {"at_s": t, "top": v[9], "singing": sing, "music": music, "speech": sp}
                 log.info("Song hint: %s at %.0f s of audio (top label %s)", "SONG" if changed else "speech", t, v[9])
                 self.on_change(changed, info)
+        if self._p is p and self.state.song:  # the classifier stopped by itself: never leave "song" (a mute) on
+            log.warning("Song hint stopped during a song; treated as speech")
+            self.state = SongState()
+            self.on_change(False, {"at_s": 0.0, "top": "stopped"})

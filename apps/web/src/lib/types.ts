@@ -76,6 +76,12 @@ export interface AudioStatus {
   routing: RoutingProfile | null;
   dropped_blocks: number;
   reconnects: number;
+  /** The operator's input (device is the backup microphone while on_backup). */
+  main_device_name?: string | null;
+  on_backup?: boolean;
+  backup_chosen?: boolean;
+  lost_for_s?: number | null; // seconds since the operator's input stopped; null = it is fine
+  stalled_for_s?: number | null; // live session: seconds without any sound arriving
   /** Solo/monitor on this computer's headphones: channel null = what goes to recognition. */
   listening?: { channel: number | null; volume: number } | null;
 }
@@ -282,6 +288,8 @@ export interface SpeechStatusInfo {
   voice: string;
   paused: boolean;
   muted: boolean;
+  auto_muted?: boolean; // Mute all was turned on by a song, not by the operator
+  muted_by_hand?: boolean; // the operator pressed Mute all (muted is also true after Stop session)
   queued: number;
   spoken: number;
   not_spoken: number;
@@ -358,6 +366,7 @@ export interface Settings {
     auto_gain: boolean;
     device_boost_db: Record<string, number>; // fixed boost per input device (very quiet mixer feed), 0-60 dB
     song_hint: boolean; // Mac: "Song?" in the top bar (suggest only)
+    song_auto_mute: boolean; // Mac: a song turns Mute all on, speech turns it off again (the operator's button wins)
   };
   asr: {
     provider: string;

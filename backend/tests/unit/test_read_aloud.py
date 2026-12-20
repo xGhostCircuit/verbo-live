@@ -116,7 +116,8 @@ async def test_english_to_russian_reads_the_synodal_text_when_the_pastor_reads_a
     prompt = next(m for m in fake.calls if "whosoever" in m[-1]["content"])[-1]["content"]
     assert "READING ALOUD" in prompt and rst in prompt
     assert any(s.read_aloud for s in out[1].scripture)
-    assert "aloud" in fake.calls[-1][-1]["content"]  # not quoted by the fake → asked again with the Synodal text
+    assert any(f.code == "scripture_not_quoted" for f in out[1].flags)  # not quoted by the fake → noticed
+    assert len(fake.calls) > 2  # ... and asked again
     assert not any(s.read_aloud for s in out[0].scripture)  # announced only
 
 

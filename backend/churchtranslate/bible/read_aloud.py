@@ -10,6 +10,7 @@ Measured on YouTube ru-sermon-A (1 Samuel 17:26, 29, 33, 37 read aloud): see tes
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from itertools import pairwise
 
 STEM = 5  # letters compared per word
@@ -48,6 +49,23 @@ def quoted(bible_text: str, translation: str) -> bool:
     """The translation contains (most of) the Bible text's words."""
     v = stems(bible_text)
     return not v or len(v & stems(translation)) / len(v) >= QUOTED_ENOUGH
+
+
+def said_twice(bible_text: str, translation: str, spoken: str) -> bool:
+    """The translation has the verse AND the same words again in the translator's own version (replay of live
+    2026-12-20: "that we might receive the adoption as sons" -> «дабы нам получить усыновление.» Чтобы мы получили
+    усыновление как сыновья). Not when he said those words twice himself."""
+
+    def words(text: str) -> list[str]:
+        return [w[:STEM] for w in _WORD.findall(text.lower().replace("ё", "е")) if len(w) >= 3]
+
+    verse, ru = words(bible_text), words(translation)
+    for b in SequenceMatcher(None, ru, verse, autojunk=False).get_matching_blocks():  # the verse itself, once
+        ru[b.a : b.a + b.size] = [""] * b.size
+    again = (set(ru) & set(verse)) - {""}
+    en = [w for w in words(spoken) if w[:4] not in ("that", "this", "they", "were", "with", "then", "what")]
+    his = {w for w in en if en.count(w) > 1}
+    return (len(again) >= 3 or sum(len(w) >= 4 for w in again) >= 2) and len(his) < 2
 
 
 UNREAD_EDGE_WORDS = 2  # words of 3+ letters: an unread start or end of a verse shorter than this is not reported

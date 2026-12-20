@@ -76,7 +76,13 @@ async def test_previous_translations_are_passed_as_context():
     async def emit(_t):
         pass
 
-    tr = FakeTranslator()
+    class Russian(FakeTranslator):  # a line left in Latin letters never becomes context (live 2026-12-20)
+        async def complete(self, messages, max_tokens=512):
+            c = await super().complete(messages, max_tokens)
+            c.text = {"RU[God is good.]": "Бог благ.", "RU[All the time.]": "Всегда."}.get(c.text, "И всегда.")
+            return c
+
+    tr = Russian()
     svc = TranslationService(tr, TranslationSettings(context_segments=2), emit)
     svc.start()
     g = ThoughtGrouper("s", TranslationSettings(min_words=1, max_sentences=1))
@@ -85,7 +91,7 @@ async def test_previous_translations_are_passed_as_context():
             await svc.submit(t)
     await svc.drain()
     last_prompt = tr.calls[-1][-1]["content"]
-    assert "RU[God is good.]" in last_prompt and "RU[All the time.]" in last_prompt
+    assert "Бог благ." in last_prompt and "Всегда." in last_prompt
 
 
 def test_waiting_thought_is_held_while_speech_continues_then_joined():

@@ -243,14 +243,14 @@ async def test_stream_endpoint_refuses_beyond_the_listener_limit(monkeypatch):
     assert status == 503
 
 
-def test_phone_page_has_an_opt_in_screen_off_switch():
+def test_phone_page_plays_with_the_screen_off_by_default_with_a_switch():
     from pathlib import Path  # noqa: PLC0415
 
     static = Path(hub_mod.__file__).parent / "static"
     html, js = (static / "index.html").read_text("utf-8"), (static / "listen.js").read_text("utf-8")
     assert 'id="screenoff"' in html and "Звук при выключенном экране" in html
     assert "Keep playing with the screen off" in js
-    assert 'store.get("screenoff", false)' in js  # off unless the listener turns it on
+    assert 'store.get("screenoff", true)' in js  # on unless the listener turns it off
     assert '"/stream.mp3' in js
     assert "if (native)" in js and '$("screenoff-row").hidden = true' in js  # the app already plays locked
 

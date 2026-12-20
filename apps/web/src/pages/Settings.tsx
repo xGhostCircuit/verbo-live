@@ -341,6 +341,17 @@ export default function SettingsPage({
         ),
       },
       {
+        label: "Mute songs by itself",
+        hint: "Mac only. Turns Mute all on when a song is heard and off again when someone speaks. Your own Mute all or Unmute always wins. Needs Song hint.",
+        node: (
+          <Switch
+            checked={p.song_auto_mute}
+            onChange={(v) => set("audio_processing", { song_auto_mute: v })}
+            label="Mute songs by itself"
+          />
+        ),
+      },
+      {
         label: "Raw audio bypass",
         hint: "Skip all processing except channel routing and resampling.",
         node: (

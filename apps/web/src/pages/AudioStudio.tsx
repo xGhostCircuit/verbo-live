@@ -737,7 +737,7 @@ export default function AudioStudio({
                 >
                   <option value="">Nothing — wait for it to come back</option>
                   {devices
-                    .filter((d) => d.device_id !== audio?.device?.device_id)
+                    .filter((d) => d.device_id !== draft.device_id)
                     .map((d) => (
                       <option key={d.device_id} value={d.device_id}>
                         {d.name}
@@ -745,8 +745,8 @@ export default function AudioStudio({
                     ))}
                 </select>
                 <span className="text-xs text-muted basis-full">
-                  Backup input (failover): used only if this input stops during a service, with a notice. Then
-                  Save as live input.
+                  Backup microphone: used only if this input stops for 3 seconds during a live session. The
+                  app goes back to this input by itself when it is back and steady. Then Save as live input.
                 </span>
               </label>
               <div className="flex items-center gap-2 mt-4 pt-4 border-t border-line">

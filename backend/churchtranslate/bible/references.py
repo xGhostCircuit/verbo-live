@@ -13,6 +13,7 @@ need a number after them; written abbreviations ("Rom", "Dan") need chapter:vers
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
@@ -76,6 +77,7 @@ class ScriptureRef:
     verse_end: int | None = None
     spoken: str = ""
     relative: bool = False  # "verse 17" resolved from the previous reference
+    sure: bool = True  # False: "verse 6" could belong to another open chapter too, and his words do not tell which
 
     @property
     def label(self) -> str:
@@ -105,7 +107,8 @@ def _alt(names: list[str]) -> str:
 
 
 @lru_cache(maxsize=1)
-def _patterns() -> tuple[dict[str, str], re.Pattern[str], re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
+def _patterns() -> tuple[dict[str, str], re.Pattern[str], re.Pattern[str], re.Pattern[str], re.Pattern[str],
+                         re.Pattern[str]]:  # fmt: skip
     lookup: dict[str, str] = {}
     full: list[str] = []
     abbr: list[str] = []
@@ -114,7 +117,10 @@ def _patterns() -> tuple[dict[str, str], re.Pattern[str], re.Pattern[str], re.Pa
             lookup[name] = b.code
             (abbr if is_abbr else full).append(name)
     book = _alt(full)
-    verse_part = rf"(?:\s*:\s*|\s*,?\s+(?:verses?|vv?\.)\s+|\s+(?=(?:{NUM_WORDS})\b)|\s*,?\s+(?=\d)|\s*,\s*(?=\d))"
+    verse_part = (
+        rf"(?:\s*:\s*|\s*,?\s+(?:(?:and|in)\s+)?(?:verses?|vv?\.)\s+|\s+(?=(?:{NUM_WORDS})\b)|"
+        r"\s*,?\s+(?=\d)|\s*,\s*(?=\d))"
+    )
     a = re.compile(
         rf"\b(?:the\s+book\s+of\s+)?(?P<book>{book})\.?\s*,?\s+(?:chapter\s+)?(?P<ch>{NUM})\b"
         rf"(?:{verse_part}(?P<v1>{NUM})\b(?:\s*{_RANGE}\s*(?P<v2>{NUM})\b)?)?",
@@ -130,7 +136,12 @@ def _patterns() -> tuple[dict[str, str], re.Pattern[str], re.Pattern[str], re.Pa
         re.I,
     )
     d = re.compile(rf"\bthe\s+(?P<ord>{ORD})\s+psalm\b", re.I)
-    return lookup, a, b_, c, d
+    e = re.compile(  # "in verse 17 of Hebrews 11"
+        rf"\bverses?\s+(?P<v1>{NUM})(?:\s*{_RANGE}\s*(?P<v2>{NUM}))?\s+(?:of|in)\s+(?:the\s+book\s+of\s+)?"
+        rf"(?P<book>{book})\s*,?\s+(?:chapter\s+)?(?P<ch>{NUM})\b",
+        re.I,
+    )
+    return lookup, a, b_, c, d, e
 
 
 def _book_code(name: str, lookup: dict[str, str]) -> str:
@@ -152,14 +163,14 @@ def _num(s: str | None) -> int | None:
 
 
 def _find(text: str) -> list[tuple[int, int, ScriptureRef]]:
-    lookup, a, b_, c, d = _patterns()
+    lookup, a, b_, c, d, e_ = _patterns()
     found: list[tuple[int, int, ScriptureRef]] = []
     cased = any(ch.isupper() for ch in text)  # text without any capitals (e.g. lower-cased ASR) can't use the rule
 
     def overlaps(s: int, e: int) -> bool:
         return any(s < fe and e > fs for fs, fe, _ in found)
 
-    for pat in (b_, a, c):
+    for pat in (e_, b_, a, c):
         for m in pat.finditer(text):
             if overlaps(m.start(), m.end()):
                 continue
@@ -170,8 +181,9 @@ def _find(text: str) -> list[tuple[int, int, ScriptureRef]]:
             ref = _make(_book_code(m["book"], lookup), ch, _num(gd.get("v1")), _num(gd.get("v2")), m.group())
             if ref is None:
                 continue
-            if pat is a and ref.verse_start is None and not re.search(r"\d|chapter", m.group(), re.I):
-                continue  # "Mark two" without digits or "chapter" is too likely ordinary speech
+            if (pat is a and ref.verse_start is None and not re.search(r"\d|chapter", m.group(), re.I)
+                    and not m["book"].lower().startswith(_ORDINAL_WORDS)):  # fmt: skip
+                continue  # "Mark two" without digits or "chapter" is too likely ordinary speech; "First John four" not
             found.append((m.start(), m.end(), ref))
     for m in d.finditer(text):
         if not overlaps(m.start(), m.end()) and (ref := _make("PSA", _num(m["ord"]), None, None, m.group())):
@@ -185,22 +197,74 @@ def find_references(text: str) -> list[ScriptureRef]:
 
 
 SERMON_CHAPTER_NAMED = 3
+OPEN_CHAPTER_S = 900.0  # a chapter stays open this long (audio seconds) after it was last named or read
+SERMON_BACK_S = 180.0  # another passage named longer ago than this: "verse 6" is the sermon's chapter again
+SURE_S = 45.0  # "Matthew chapter 1 … in verse 16": the chapter he turned to or read this short ago
 _REL_VERSE = re.compile(rf"\b(?:and\s+)?verses?\s+(?P<v1>{NUM})\b(?:\s*{_RANGE}\s*(?P<v2>{NUM})\b)?", re.I)
 _REL_NEXT = re.compile(r"\b(?:the\s+)?(?:next\s+verse|verse\s+after\s+that|following\s+verse)\b", re.I)
 _REL_CHAPTER = re.compile(rf"\bchapter\s+(?P<ch>{NUM})\b(?!\s+of\b)", re.I)
+# "…joint heirs, as Ephesians 1 talks about": cited in passing, he does not leave his passage for it
+_IN_PASSING = re.compile(r"\bas\s+(?:(?!look|turn|go|read)[\w']+\s+){0,4}$", re.I)
+
+
+@dataclass
+class OpenChapter:
+    """A chapter named or read lately. `order` breaks ties between things said in the same piece."""
+
+    book: str
+    chapter: int
+    at_s: float = 0.0  # audio time it was last named or read
+    order: int = 0
+    named: int = 0  # the sermon's chapter is named most
+    current: bool = True  # False: only cited in passing so far
 
 
 class ReferenceTracker:
-    """Per-session reference state: resolves "verse 17" / "the next verse" / "chapter 4"."""
+    """Per-session reference state: resolves "verse 17" / "the next verse" / "chapter 4".
+
+    Live 2026-12-20: "verse two" (Galatians 4:2) became Genesis 3:2 and "verse six" (Galatians 4:6) Ephesians 1:6,
+    because only the last chapter named counted. Now the chapters of the last 15 minutes stay open side by side, and a
+    verse number alone is the one whose text he is saying (`fits`); otherwise the chapter he last turned to or read."""
 
     def __init__(self) -> None:
         self.last: ScriptureRef | None = None
         # Passages announced with a range ("Hebrews 12 verses 18 through 29"): the sermon's text. Live 2026-12-06,
         # 40 minutes on, "verse 25" came after "Galatians 6" (18 verses) and was lost; it meant Hebrews 12:25.
         self.passages: list[ScriptureRef] = []
-        self.named: dict[tuple[str, int], int] = {}  # chapter -> times named (the sermon's chapter is named most)
+        self.chapters: dict[tuple[str, int], OpenChapter] = {}
+        self._order = 0
 
-    def scan(self, text: str) -> list[ScriptureRef]:
+    def _touch(self, book: str, chapter: int, now_s: float, named: bool, current: bool = True) -> None:
+        self._order += 1
+        c = self.chapters.setdefault((book, chapter), OpenChapter(book, chapter, current=current))
+        c.named += named
+        c.at_s = now_s
+        if current:
+            c.order, c.current = self._order, True
+
+    def was_read(self, book: str, chapter: int, verse: int, now_s: float, quoted_only: bool = False) -> None:
+        """He just read this verse aloud: its chapter is where he is (and "the next verse" follows it).
+        quoted_only: from a chapter nobody named; it opens, but "verse 6" still means the passage he is in."""
+        self._touch(book, chapter, now_s, named=False, current=not quoted_only)
+        if not quoted_only:
+            self.last = ScriptureRef(book, chapter, verse, verse)
+
+    def _sermon(self) -> OpenChapter | None:
+        """The chapter named most often (3+ times)."""
+        c = max(self.chapters.values(), key=lambda c: c.named, default=None)
+        return c if c is not None and c.named >= SERMON_CHAPTER_NAMED else None
+
+    def open_chapters(self, now_s: float) -> list[tuple[str, int]]:
+        """Chapters he may be reading from, the most likely first. The sermon's chapter never closes."""
+        live = [c for c in self.chapters.values() if now_s - c.at_s <= OPEN_CHAPTER_S or c is self._sermon()]
+        live.sort(key=lambda c: (c.current, c.order), reverse=True)
+        out = [(c.book, c.chapter) for c in live]
+        return list(dict.fromkeys(out + [(p.book, p.chapter) for p in self.passages]))
+
+    def scan(self, text: str, now_s: float = 0.0,
+             fits: Callable[[list[ScriptureRef]], ScriptureRef | None] | None = None,
+             ) -> list[ScriptureRef]:  # fmt: skip
+        """References in `text`. now_s: audio time. fits: which of these verses he is saying in this piece, if any."""
         explicit = _find(text)
 
         def free(m: re.Match[str]) -> bool:
@@ -210,19 +274,33 @@ class ReferenceTracker:
         for pat in (_REL_VERSE, _REL_NEXT, _REL_CHAPTER):
             events.extend((m.start(), m) for m in pat.finditer(text) if free(m))
         out: list[ScriptureRef] = []
-        for _pos, ev in sorted(events, key=lambda e: e[0]):
-            new = ev if isinstance(ev, ScriptureRef) else self._resolve(ev)
-            if new is not None:
+        for pos, ev in sorted(events, key=lambda e: e[0]):
+            new = ev if isinstance(ev, ScriptureRef) else self._resolve(ev, now_s, fits, bool(out))
+            later = next((r for s, _e, r in explicit if s > pos), None)
+            here = (new.book, new.chapter) if new is not None else ("", 0)
+            if (new is not None and new.relative and later is not None and new.verse_start is not None
+                    and later.verse_start is None and (later.book, later.chapter) != here):  # fmt: skip
+                new = replace(new, sure=False)  # "I'll read verses 4 and 5 … in Galatians chapter 4"
+            if new is None:
+                continue
+            out.append(new)
+            if new.relative:
+                if new.sure or (self.last is not None and here == (self.last.book, self.last.chapter)):
+                    self.last = new
+                if new.sure:
+                    self._touch(*here, now_s, named=False)
+                continue
+            passing = bool(_IN_PASSING.search(text[:pos])) and new.verse_start is None and bool(self.chapters)
+            self._touch(*here, now_s, named=True, current=not passing)
+            if not passing:
                 self.last = new
-                out.append(new)
-                if not new.relative:
-                    self.named[(new.book, new.chapter)] = self.named.get((new.book, new.chapter), 0) + 1
-                if not new.relative and new.verse_start is not None and (new.verse_end or 0) > new.verse_start:
-                    self.passages = [p for p in self.passages if (p.book, p.chapter) != (new.book, new.chapter)]
-                    self.passages.insert(0, new)
+            if new.verse_start is not None and (new.verse_end or 0) > new.verse_start:
+                self.passages = [p for p in self.passages if (p.book, p.chapter) != here]
+                self.passages.insert(0, new)
         return out
 
-    def _resolve(self, m: re.Match[str]) -> ScriptureRef | None:
+    def _resolve(self, m: re.Match[str], now_s: float, fits: Callable[[list[ScriptureRef]], ScriptureRef | None] | None,
+                 same_piece: bool) -> ScriptureRef | None:  # fmt: skip
         last = self.last
         if last is None:
             return None
@@ -230,18 +308,36 @@ class ReferenceTracker:
             v = (last.verse_end or last.verse_start or 0) + 1
             ok = exists(last.book, last.chapter, v)
             return replace(last, verse_start=v, verse_end=v, spoken=m.group(), relative=True) if ok else None
-        if m.re is _REL_VERSE:
-            made = _make(last.book, last.chapter, _num(m["v1"]), _num(m["v2"]), m.group())
-            if made is None:  # no such verse there: the announced passage, only if the number is inside its range
-                v1 = _num(m["v1"])
-                home = next((p for p in self.passages if p.verse_start is not None and v1 is not None
-                             and p.verse_start <= v1 <= (p.verse_end or p.verse_start)), None)  # fmt: skip
-                if home is not None:
-                    made = _make(home.book, home.chapter, v1, _num(m["v2"]), m.group())
-                elif self.named:  # the chapter named most often (3+ times): the sermon's chapter
-                    (book, ch), n = max(self.named.items(), key=lambda kv: kv[1])
-                    if n >= SERMON_CHAPTER_NAMED:
-                        made = _make(book, ch, v1, _num(m["v2"]), m.group())
-        else:
+        if m.re is _REL_CHAPTER:
             made = _make(last.book, _num(m["ch"]), None, None, m.group())
-        return replace(made, relative=True) if made else None
+            return replace(made, relative=True) if made else None
+        v1, v2 = _num(m["v1"]), _num(m["v2"])
+        made = _make(last.book, last.chapter, v1, v2, m.group())
+        if made is not None and same_piece:  # "in Luke chapter 1, it says in verse 34"
+            return replace(made, relative=True)
+        # every open chapter with this verse; a passage announced with a range only for a verse inside it
+        chapters = [(last.book, last.chapter), *self.open_chapters(now_s)]
+        inside = [
+            (p.book, p.chapter)
+            for p in self.passages
+            if p.verse_start is not None and v1 is not None and p.verse_start <= v1 <= (p.verse_end or 0)
+        ]
+        sermon = self._sermon()
+        options: dict[tuple[str, int], ScriptureRef] = {}
+        for book, ch in dict.fromkeys(chapters):
+            if (ref := _make(book, ch, v1, v2, m.group())) is not None:
+                options[(book, ch)] = replace(ref, relative=True)
+        if fits is not None and options and (best := fits(list(options.values()))) is not None:
+            return best
+        here = self.chapters.get((last.book, last.chapter))
+        stale = here is None or now_s - here.at_s > SERMON_BACK_S or not here.current
+        home = inside[:1] + ([(sermon.book, sermon.chapter)] if sermon else [])
+        pick = next((k for k in home if k in options), None)
+        if made is not None and not (stale and pick):
+            pick = (last.book, last.chapter)
+        if pick is None:
+            return None  # no such verse where he is: nothing invented
+        there = self.chapters.get(pick)
+        just_named = there is not None and there.current and now_s - there.at_s <= SURE_S
+        announced = any((p.book, p.chapter, p.verse_start, p.verse_end) == (*pick, v1, v2 or v1) for p in self.passages)
+        return replace(options[pick], sure=len(options) == 1 or announced or just_named)

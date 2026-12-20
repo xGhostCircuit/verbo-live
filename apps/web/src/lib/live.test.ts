@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dbToPct, fmtDuration, initialLive, liveReducer } from "./live";
+import { dbToPct, fmtDuration, initialLive, inputWarning, liveReducer } from "./live";
 
 const w = (text: string) => ({ text, start_s: 0, end_s: 0, probability: 0.9, low_confidence: false });
 
@@ -63,6 +63,46 @@ describe("liveReducer transcript handling", () => {
     });
     expect(s.notices[0]?.kind).toBe("error");
     expect(s.notices[0]?.body).toContain("X32");
+  });
+});
+
+describe("MIXER DISCONNECTED banner", () => {
+  const audio = (x: object) => ({ state: "running", device: { name: "USB Audio CODEC" }, ...x });
+  const session = { session_id: "s", name: "Sunday" };
+  const status = (a: object, live = true) =>
+    liveReducer(initialLive, { type: "status", data: { audio: audio(a), session: live ? session : null } });
+
+  it("shows nothing while all is well", () => {
+    expect(inputWarning(initialLive)).toBeNull();
+    expect(inputWarning(status({ on_backup: false, lost_for_s: null, stalled_for_s: null }))).toBeNull();
+  });
+  it("names the lost mixer and the backup in use, and goes away when the mixer is back", () => {
+    const lost = { state: "device_lost", main_device_name: "USB Audio CODEC", lost_for_s: 2 };
+    expect(inputWarning(status(lost))).toMatchObject({ name: "USB Audio CODEC", seconds: 2, backup: "none" });
+    expect(inputWarning(status({ ...lost, backup_chosen: true }))?.backup).toBe("starting");
+    expect(inputWarning(status({ ...lost, backup_chosen: true, lost_for_s: 9 }))?.backup).toBe("missing");
+    let s = status({
+      device: { name: "MacBook Microphone" },
+      main_device_name: "USB Audio CODEC",
+      on_backup: true,
+      lost_for_s: 40,
+    });
+    expect(inputWarning(s)).toEqual({
+      name: "USB Audio CODEC",
+      seconds: 40,
+      backup: "in_use",
+      backupName: "MacBook Microphone",
+    });
+    s = liveReducer(s, { type: "audio.reconnected", data: audio({ on_backup: false, lost_for_s: null }) });
+    expect(inputWarning(s)).toBeNull();
+  });
+  it("shows for a live session without sound, also after the page was reloaded, until sound is back", () => {
+    let s = status({});
+    s = liveReducer(s, { type: "audio.stalled", data: { device: "USB Audio CODEC", since_s: 2 } });
+    expect(inputWarning(s)?.name).toBe("USB Audio CODEC");
+    s = liveReducer(s, { type: "audio.resumed", data: { stalled_s: 5, lost_s: 5 } });
+    expect(inputWarning(s)).toBeNull();
+    expect(inputWarning(status({ stalled_for_s: 4 }))?.seconds).toBe(4);
   });
 });
 

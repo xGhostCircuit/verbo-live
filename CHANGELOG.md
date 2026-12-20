@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.3
+- Backup microphone: when the chosen input stops for 3 seconds in a live session, the app uses the backup and goes back by itself.
+- A red "MIXER DISCONNECTED" banner on every page while the input is lost.
+- Mac: "Mute songs by itself" (Settings, off by default). It finishes the last sentence first.
+- "Muted by you" / "Muted: song".
+- English → Russian: while a Bible verse is read, the exact Synodal words of the part being read are used.
+- Paid AI (Precision), English → Russian: sentences are no longer cut in the middle of a phrase; accidental restarts are said once.
+- Phones keep playing with the screen off by default.
+- A line with an English word left in it was not spoken; it is translated again, or the word is written in Russian letters.
+- Meanings reversed by a misplaced "not"; numbers and Bible book names now agree in Russian («в седьмой главе»).
+
 ## 0.2.2
 - Audio Studio → Audio output: choose where the translated voice plays, set its volume, play a test sound.
 - Paid AI (Precision) without the free local backup: fixed, it produced no words; live words show while the speaker talks.

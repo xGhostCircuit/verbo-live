@@ -34,10 +34,17 @@ EN_RU_RULES = (
     "only the words that are there: never invent an ending, and never turn a clause that continues the previous "
     'segment into a command, a question or a new statement ("so that you would | walk in love" -> «ходили в любви», '
     "not «Ходите в любви»).\n"
-    '- When the speaker prays, "you" said to God is «Ты, Тебя, Твой», never «вы»: '
+    "- When the speaker prays, address God in the singular with a capital letter, never «вы»: "
     '"would you help us" -> «помоги нам». Keep who does what: '
     '"Lord, we love you" -> «Господь, мы любим Тебя».\n'
-    "- Never add words of a Bible verse that the speaker did not say, even if you know how the verse continues."
+    "- Never add words of a Bible verse that the speaker did not say, even if you know how the verse continues.\n"
+    '- Keep a negation on the word it belongs to: "Why not then, when wickedness is abounding?" -> «Почему не тогда, '
+    'когда беззаконие умножалось?»; "it doesn\'t take long to realize that everyone believed" -> «нетрудно понять, '
+    "что все верили».\n"
+    "- Write every word in Russian letters, also names, brands and titles: YouTube -> «Ютуб», TikTok -> «Тик-Ток», "
+    "Ford -> «Форд», Time magazine -> «журнал Тайм». Give a song title in Russian.\n"
+    "- When he starts a phrase over by accident, say it once. Keep a repetition he makes on purpose.\n"
+    "- Words a woman says about herself are feminine: Mary says «я не была с мужчиной»."
 )
 CHOOSE_RULE = (
     "\n\n{A / B} in the CURRENT segment marks words that two recognizers heard differently. Choose the one the pastor "

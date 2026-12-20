@@ -173,6 +173,9 @@ class SpeechService:
         self.order: deque[_Item] = deque()  # not yet finished, in speaking order
         self.paused = False
         self.muted = False
+        # A song began at this second (auto-mute, owner 2026-12-20 "it needs to finish, then pause"): what was said
+        # before it is still spoken, what was heard from then on is silent. None = no song starting.
+        self.mute_from: float | None = None
         self.stopped = False  # Stop session pressed (owner 2026-12-06: "stop right away"): nothing more is spoken
         self.current: _Item | None = None
         self.spoken = 0
@@ -266,6 +269,17 @@ class SpeechService:
 
     def set_muted(self, muted: bool) -> None:
         self.muted = muted
+
+    def _silent(self, item: _Item) -> bool:
+        return self.muted or (self.mute_from is not None and self._start_s(item) >= self.mute_from)
+
+    @staticmethod
+    def _start_s(item: _Item) -> float:
+        return item.thought.start_s if item.thought is not None else item.end_s
+
+    def finishing(self) -> bool:
+        """Something said before the song is still waiting to be spoken, or is being spoken."""
+        return any(not self._silent(i) for i in self.order)
 
     async def stop_now(self, reason: str = "Session stopped") -> None:
         """Stop session: silent at once. Sentences not yet spoken are marked NOT_SPOKEN with the reason (their text
@@ -471,10 +485,10 @@ class SpeechService:
                 continue
             self.current = item
             seg.status, seg.started_at_ms, seg.ended_at_ms = SpeechStatus.PLAYING, now_ms(), None
-            seg.lag_s, seg.muted = round(self._lag(item), 2), self.muted
+            seg.lag_s, seg.muted = round(self._lag(item), 2), self._silent(item)
             await self.emit(seg)
             self._wake.set()  # prepare the next sentences while this one plays
-            volume = 0.0 if self.muted else self.s.volume
+            volume = 0.0 if seg.muted else self.s.volume
             try:
                 finished = await loop.run_in_executor(self.play_thread, self.player.play, item.audio,
                                                       item.sample_rate, volume)  # fmt: skip

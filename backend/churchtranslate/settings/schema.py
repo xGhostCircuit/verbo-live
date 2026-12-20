@@ -54,6 +54,11 @@ class AudioProcessingSettings(BaseModel):
         description='Mac: show "Song?" in Live Studio when the built-in sound classifier hears singing or music. '
         "Suggest only: nothing is muted or held (owner 2026-12-06).",
     )
+    song_auto_mute: bool = Field(
+        default=False,
+        description="Mac: when a song is heard, Mute all turns on by itself, and off again when someone speaks "
+        "(owner 2026-12-20). The operator's own Mute all / Unmute always wins. Needs song_hint.",
+    )
     quiet_boost: bool = Field(
         default=True,
         description="Raise a VERY quiet feed (speech ~40 dB too low, e.g. a recorder or a low mixer AUX) so the "

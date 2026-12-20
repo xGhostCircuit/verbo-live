@@ -22,8 +22,9 @@ const state = {
   volume: store.get("volume", 1), muted: false, theme: store.get("theme", null),
   queue: [], current: null, played: new Set(), lines: new Map(), ws: null, retry: 0, ended: false, live: "",
   appQueue: 0, appBusy: false,  // app only: sentences waiting / sound playing in the app
-  // screen-off mode (owner 2026-12-06), phone browsers only: one continuous stream instead of a clip per sentence
-  screenOff: !native && store.get("screenoff", false), streaming: false,
+  // screen-off mode (owner 2026-12-06), phone browsers only: one continuous stream instead of a clip per sentence.
+  // On unless the listener turns it off (owner 2026-12-20: after Mute all the voice must return on locked phones too)
+  screenOff: !native && store.get("screenoff", true), streaming: false,
 };
 // sound still playing or waiting on this phone (browser: this page's player; app: the app's player)
 const busy = () => (native ? state.appBusy : !!state.current || state.queue.length > 0);

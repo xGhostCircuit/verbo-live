@@ -151,7 +151,7 @@ export function liveReducer(state: LiveState, ev: LiveEvent): LiveState {
         notices: notice(state, {
           kind: "error",
           title: "Audio input lost",
-          body: `${d.device?.name ?? "The input"} stopped sending audio. Waiting for it to reconnect — no other input will be used unless a failover is configured.`,
+          body: `${d.device?.name ?? "The input"} stopped sending audio. Waiting for it to reconnect — no other input will be used unless a backup microphone is chosen.`,
         }),
       };
     case "audio.reconnected":
@@ -161,7 +161,7 @@ export function liveReducer(state: LiveState, ev: LiveEvent): LiveState {
         audio: d,
         notices: notice(state, {
           kind: ev.type === "audio.failover" ? "warn" : "info",
-          title: ev.type === "audio.failover" ? "Switched to failover input" : "Audio input reconnected",
+          title: ev.type === "audio.failover" ? "Backup microphone in use" : "Audio input reconnected",
           body: d.device?.name,
         }),
       };
@@ -307,6 +307,34 @@ export function liveReducer(state: LiveState, ev: LiveEvent): LiveState {
     default:
       return state;
   }
+}
+
+export interface InputWarning {
+  name: string;
+  seconds: number | null;
+  backup: "in_use" | "starting" | "missing" | "none";
+  backupName: string | null;
+}
+
+/** "MIXER DISCONNECTED": the chosen input is lost, or no sound arrives during a live session. null = all is well. */
+export function inputWarning(s: LiveState): InputWarning | null {
+  const a = s.audio;
+  const lost = a?.state === "device_lost" || !!a?.on_backup;
+  const stalled = !!s.session && (!!s.stalled || a?.stalled_for_s != null);
+  if (!lost && !stalled) return null;
+  const seconds = (lost ? a?.lost_for_s : a?.stalled_for_s) ?? null;
+  return {
+    name: a?.main_device_name ?? a?.device?.name ?? s.stalled?.device ?? "The input",
+    seconds,
+    backup: a?.on_backup
+      ? "in_use"
+      : !lost || !a?.backup_chosen || !s.session
+        ? "none"
+        : (seconds ?? 0) < 6
+          ? "starting"
+          : "missing",
+    backupName: a?.on_backup ? (a.device?.name ?? null) : null,
+  };
 }
 
 export function useLiveConnection(): [LiveState, (e: LiveEvent) => void] {

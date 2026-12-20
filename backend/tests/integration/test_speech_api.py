@@ -46,6 +46,19 @@ def test_voice_is_off_until_enabled_then_controls_work(client):
     assert client.get("/api/speech/status", headers=H).json()["state"] == "off"
 
 
+def test_the_top_bar_can_tell_a_mute_by_hand_from_a_mute_by_a_song(client):
+    # owner 2026-12-20: "Muted by you" / "Muted: song"
+    sm = client.app.state.sessions
+    status = lambda: client.get("/api/speech/status", headers=H).json()  # noqa: E731
+    assert status()["muted_by_hand"] is False
+    client.post("/api/speech/mute", headers=H)
+    assert status()["muted_by_hand"] is True and status()["auto_muted"] is False
+    client.post("/api/speech/unmute", headers=H)
+    sm.set_mute_all(True, auto=True)
+    assert status()["muted_by_hand"] is False and status()["auto_muted"] is True
+    sm.set_mute_all(False)
+
+
 def test_mute_all_works_before_the_voice_starts_and_carries_into_it(client):
     # owner 2026-12-06: the Mute all button sits next to Start session too
     client.patch("/api/settings", json={"speech": {"enabled": False}}, headers=H)
@@ -94,3 +107,96 @@ def test_expressive_style_measures_the_pastor_and_plans_the_voice(client):
 
     plan = asyncio.run(go())
     assert [s.ru for s in plan.stress] == ["никогда"] and plan.text == "Бог никогда не оставит свой народ."
+
+
+def test_a_song_mutes_by_itself_and_speech_unmutes_but_the_operator_wins(client):
+    """Owner 2026-12-20. Song starts/ends are called directly here (no audio, no classifier)."""
+    sm = client.app.state.sessions
+    sm._song = object()  # a session with the song classifier running  # noqa: SLF001
+    song = sm._song_changed  # noqa: SLF001
+
+    def muted():
+        st = client.get("/api/speech/status", headers=H).json()
+        return st["muted"], st["auto_muted"], sm.listeners.muted()
+
+    song(True, {})
+    assert muted() == (False, False, False)  # off by default: only a hint, as before
+    song(False, {})
+    client.patch("/api/settings", json={"audio_processing": {"song_auto_mute": True}}, headers=H)
+    song(True, {})
+    assert muted() == (True, True, True)
+    song(False, {})
+    assert muted() == (False, False, False)
+    # the operator unmutes during a song: this song stays audible, the next one is muted again
+    song(True, {})
+    client.post("/api/speech/unmute", headers=H)
+    assert muted() == (False, False, False)
+    song(False, {})
+    song(True, {})
+    assert muted()[0] is True
+    song(False, {})
+    # the operator's own mute is never taken off by speech
+    client.post("/api/speech/mute", headers=H)
+    song(True, {})
+    song(False, {})
+    assert muted() == (True, False, True)
+    client.post("/api/speech/unmute", headers=H)
+    # the session ends during a song: the next session does not start muted, and the ending voice stays silent
+    song(True, {})
+    sm._song = None  # noqa: SLF001
+    sm._stop_song_hint()  # noqa: SLF001
+    assert (sm.mute_all, sm.auto_muted) == (False, False)
+    song(True, {})  # a late message from the classifier
+    assert sm.mute_all is False
+
+
+def test_before_a_song_mutes_the_last_words_are_finished_and_sung_words_are_not(client, monkeypatch):
+    """Owner 2026-12-20: "it needs to finish, then pause" (live: the end of a prayer and «Аминь» were cut off).
+    SYNTHETIC tones stand in for the voice; the song start is called directly."""
+    import asyncio  # noqa: PLC0415
+
+    from churchtranslate.contracts import ThoughtTranslation, TranslationStatus  # noqa: PLC0415
+
+    monkeypatch.setattr(engine_mod, "SONG_FINISH_MIN_S", 0.3)
+    changes = {"speech": {"enabled": True}, "audio_processing": {"song_auto_mute": True},
+               "recording": {"save_transcripts": False}}  # no saved session here  # fmt: skip
+    assert client.patch("/api/settings", json=changes, headers=H).status_code == 200
+    sm = client.app.state.sessions
+    sm._song = object()  # noqa: SLF001
+    sm.speech.audio_now = lambda: 100.0
+
+    def said(i, start, ru):
+        return ThoughtTranslation(thought_id=f"t{i}", session_id="s", sequence=i, source_segment_ids=[], start_s=start,
+                                  end_s=start + 1, en_text="x", ru_text=ru, source_language="en",
+                                  target_language="ru", status=TranslationStatus.TRANSLATED)  # fmt: skip
+
+    async def service():
+        sp = sm.speech
+        await sp.submit(said(1, 90.0, "Во имя Иисуса."))
+        sm._song_changed(True, {})  # noqa: SLF001
+        assert not sm.mute_all  # not cut off
+        await sp.submit(said(2, 95.0, "Аминь."))  # its translation came after the song was heard
+        await sp.submit(said(3, 98.0, "Слова песни."))
+        await sp.idle(10)
+        for _ in range(100):
+            if sm.mute_all:
+                break
+            await asyncio.sleep(0.05)
+        heard = {i: sp.items[f"t{i}"].seg.muted for i in (1, 2, 3)}
+        first = (sm.mute_all, sm.auto_muted, sp.mute_from, sm.listeners.mute_from)
+        sm._song_changed(False, {})  # noqa: SLF001
+        after = sm.mute_all
+        sm._song_changed(True, {})  # noqa: SLF001
+        sm._song_changed(False, {})  # speaking again at once: never muted  # noqa: SLF001
+        await asyncio.sleep(0.6)
+        again = (sm.mute_all, sp.mute_from)
+        sm._song_changed(True, {})  # noqa: SLF001
+        sm.set_mute_all(True)  # the operator's own button while it finishes: silent now, and it stays
+        await asyncio.sleep(0.6)
+        sm._song_changed(False, {})  # noqa: SLF001
+        return heard, first, after, again, (sm.mute_all, sm.auto_muted)
+
+    heard, first, after, again, manual = client.portal.call(service)
+    assert heard == {1: False, 2: False, 3: True}
+    assert first == (True, True, None, None)
+    assert after is False and again == (False, None) and manual == (True, False)

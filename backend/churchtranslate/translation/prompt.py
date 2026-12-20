@@ -117,6 +117,28 @@ def without_hesitation(text: str) -> str:
     return out or text  # a piece that is only "um" stays as it is (nothing else to translate)
 
 
+# Accidental restarts (owner 2026-12-20: "I want, I want to look" was spoken «я хочу, я хочу рассмотреть»): said once
+# to the translator; the saved English keeps them (rule 1). Deliberate repeats stay: only phrases that break off on a
+# small word are touched, and only when the second copy goes straight on ("holy, holy, holy", "My God, my God, why" and
+# "he is risen, he is risen" are never matched).
+_SMALL = (
+    r"(?:i|we|he|she|it|they|you|a|an|the|to|of|in|on|at|by|for|from|with|and|but|or|so|if|when|as|this|my|your|his|"
+    r"her|our|their|is|are|was|were|i'm|we're|they're|he's|she's|it's|i've|we've|they've|you're|let's|would|could|"
+    r"through|about|into)"
+)
+_BREAK_OFF = rf"(?:{_SMALL}|want|don't|can't|didn't|doesn't|think|did|do|will|can|have|had|that)"
+_ONE_AGAIN = re.compile(rf"(?<![\w'])({_SMALL})(?:(?:,|\.\.\.|…)?\s+\1)+(?=\s+[\w'])", re.I)
+_THAT_AGAIN = re.compile(r"(?<![\w'])(that)(?:,\s+\1)+(?=,?\s+[\w'])", re.I)
+_PHRASE_AGAIN = re.compile(rf"(?<![\w'])((?:[\w']+\s+){{1,3}}{_BREAK_OFF}),?\s+\1(?=\s+[\w'])", re.I)
+
+
+def without_restarts(text: str) -> str:
+    out = text.replace("’", "'")
+    for rx in (_PHRASE_AGAIN, _ONE_AGAIN, _THAT_AGAIN):
+        out = rx.sub(r"\1", out)
+    return out if out != text.replace("’", "'") else text
+
+
 def build_messages(
     current_en: str,
     history: list[tuple[str, str]],
@@ -139,7 +161,7 @@ def build_messages(
         parts.append(g)
     if scripture:
         parts.append(scripture)
-    parts.append(f"CURRENT segment to translate:\n{without_hesitation(heard_too or current_en)}")
+    parts.append(f"CURRENT segment to translate:\n{without_restarts(without_hesitation(heard_too or current_en))}")
     return [{"role": "system", "content": SYSTEM_RULES}, {"role": "user", "content": "\n\n".join(parts)}]
 
 

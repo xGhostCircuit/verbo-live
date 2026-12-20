@@ -430,6 +430,20 @@
    "category": "liturgy",
    "notes": "Hymn by John Newton (owner 2026-12-06: was «Неоценимая», «Неописуемая» and left in English live).",
    "alternatives": []
+  },
+  {
+   "en": "virgin birth",
+   "ru": "рождение от Девы",
+   "category": "theology",
+   "notes": "never «непорочное зачатие» (a different, Catholic doctrine)",
+   "alternatives": []
+  },
+  {
+   "en": "virgin born",
+   "ru": "рождён от Девы",
+   "category": "theology",
+   "notes": "never «непорочное зачатие» (a different, Catholic doctrine)",
+   "alternatives": []
   }
  ]
 }
